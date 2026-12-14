@@ -1,9 +1,9 @@
 // Board size: a rectangle of flat-topped hexagons, with one team's house in each corner
-const COLUMNS = 13; // keep this odd so the left and right sides match
-const ROWS = 9;
+const COLUMNS = 11; // keep this odd so the left and right sides match
+const ROWS = 8;
 const SIZE = 48; // distance from a hexagon's centre to its corner, in pixels
 const GAP = 3; // each hexagon is drawn this much smaller, which leaves a small gap between them
-const PADDING = 80; // space around the board for the corner houses
+const PADDING = 60; // space around the board for the corner houses
 
 const TEAMS = [
   { name: 'Team 1', roof: ['#e0513f', '#b8372a', '#7d2118'], dx: -1, dy: -1 }, // dx/dy: which side of the board the house goes on
@@ -105,8 +105,8 @@ TEAMS.forEach((team) => {
 const spots = tiles.concat(TEAMS);
 const xs = spots.map((t) => centre(t.col, t.row).x);
 const ys = spots.map((t) => centre(t.col, t.row).y);
-const minX = Math.min(...xs) - SIZE - 80;
-const maxX = Math.max(...xs) + SIZE + 80;
-const minY = Math.min(...ys) - hexHeight / 2 - 80;
-const maxY = Math.max(...ys) + hexHeight / 2 + 80;
+const minX = Math.min(...xs) - SIZE - 60;
+const maxX = Math.max(...xs) + SIZE + 60;
+const minY = Math.min(...ys) - hexHeight / 2 - 60;
+const maxY = Math.max(...ys) + hexHeight / 2 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
