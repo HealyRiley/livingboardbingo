@@ -25,23 +25,25 @@ if (!boss) {
   });
 }
 
-// ---- Submissions: pictures that everyone can see ----
+// ---- Submissions ----
+// Clan members logged in with Discord can post. Their pictures stay blurred, marked "Awaiting moderator
+// approval", until a moderator (or the admin) clicks View and then Approve or Deny.
 if (boss) {
   const bossId = new URLSearchParams(location.search).get('boss');
   const drop = document.getElementById('drop');
+  const hint = document.getElementById('hint');
   const status = document.getElementById('status');
   const shots = document.getElementById('shots');
   const none = document.getElementById('none');
   const fileInput = document.getElementById('file');
   const viewer = document.getElementById('viewer');
   const big = document.getElementById('big');
-  let shown = '';
-  let password = ''; // the admin password, kept only while this tab is open
-  try { password = sessionStorage.getItem('lbb-admin') || ''; } catch (e) { /* private window: stay logged out */ }
-  let isMod = false; // logged in with Discord as a clan moderator
-  const canDelete = () => Boolean(password) || isMod;
+  const review = document.getElementById('review');
   const adminButton = document.getElementById('adminButton');
   const loginForm = document.getElementById('login');
+  let me = { loggedIn: false, isMember: false, isAdmin: false, canReview: false };
+  let shown = '';
+  let reviewing = null; // the picture open in the popup for approval
 
   let fade;
   const say = (text, isError) => {
@@ -50,70 +52,151 @@ if (boss) {
     clearTimeout(fade);
     if (!text.startsWith('Uploading')) fade = setTimeout(() => { status.textContent = ''; }, 6000);
   };
+  const canPost = () => me.isAdmin || (me.loggedIn && me.isMember);
+  const api = (query, options) => fetch('/api/submissions?boss=' + bossId + query, options).then(async (response) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  });
+  const fullUrl = (id) => '/api/submission-image?id=' + id;
 
+  // ---- The big popup ----
+  function openViewer(id, forReview) {
+    reviewing = forReview ? id : null;
+    review.hidden = !forReview;
+    big.src = fullUrl(id) + (forReview ? '&t=' + Date.now() : '');
+    viewer.hidden = false;
+  }
+  function closeViewer() {
+    viewer.hidden = true;
+    reviewing = null;
+    big.removeAttribute('src');
+  }
+  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target === big) closeViewer(); });
+  document.getElementById('approve').addEventListener('click', () => decide(reviewing, true));
+  document.getElementById('deny').addEventListener('click', () => decide(reviewing, false));
+
+  async function decide(id, approve) {
+    if (!id) return;
+    try {
+      if (approve) await api('&id=' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve' }) });
+      else await api('&id=' + id, { method: 'DELETE' });
+      closeViewer();
+      say(approve ? 'Approved. Everyone can see it now.' : 'Denied and removed.');
+    } catch (error) {
+      say(error.message, true);
+    }
+    shown = '';
+    load(true);
+  }
+
+  async function removePicture(id) {
+    try {
+      await api('&id=' + id, { method: 'DELETE' });
+      say('Picture deleted.');
+    } catch (error) {
+      say(error.message, true);
+    }
+    shown = '';
+    load(true);
+  }
+
+  // ---- The list of pictures ----
   // Ordinary checks can be shared between visitors by Vercel's cache; after your own change, ask for a fresh copy
   async function load(fresh) {
     try {
-      const response = await fetch('/api/submissions?boss=' + bossId + (fresh ? '&t=' + Date.now() : ''));
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      const ids = data.submissions.map((s) => s.id).join() + (password ? '|admin' : '');
+      const data = await api(fresh ? '&t=' + Date.now() : '');
+      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview;
       none.hidden = data.submissions.length > 0;
-      if (ids === shown) return; // nothing new, so leave the pictures alone
-      shown = ids;
+      if (key === shown) return; // nothing changed, so leave the pictures alone
+      shown = key;
       shots.textContent = '';
-      data.submissions.forEach((s) => {
-        const box = document.createElement('div');
-        box.className = 'shot';
-        const link = document.createElement('a');
-        link.href = '/api/submission-image?id=' + s.id;
-        link.title = new Date(s.time).toLocaleString();
-        const img = document.createElement('img');
-        img.src = link.href;
-        img.alt = 'Submitted screenshot';
-        img.loading = 'lazy';
-        link.appendChild(img);
-        link.addEventListener('click', (e) => {
-          e.preventDefault();
-          if (held) { held = false; return; } // a press and hold just opened the menu
-          big.src = link.href;
-          viewer.hidden = false;
-        });
-        box.appendChild(link);
-        // Right click (or press and hold on a phone) opens the menu, but only in admin mode
-        box.addEventListener('contextmenu', (e) => {
-          if (!canDelete()) return; // everyone else gets their browser's normal menu
-          e.preventDefault();
-          showMenu(e.clientX, e.clientY, s.id, link.href);
-        });
-        let hold;
-        box.addEventListener('touchstart', (e) => {
-          if (!canDelete()) return;
-          const touch = e.touches[0];
-          hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, s.id, link.href); }, 600);
-        }, { passive: true });
-        ['touchmove', 'touchend', 'touchcancel'].forEach((type) => box.addEventListener(type, () => clearTimeout(hold), { passive: true }));
-        shots.appendChild(box);
-      });
+      data.submissions.forEach((s) => shots.appendChild(s.status === 'approved' ? approvedTile(s) : pendingTile(s)));
     } catch (error) {
       say('Could not load submissions: ' + error.message, true);
     }
   }
 
-  // The right-click menu, styled like the game's
+  function caption(s) {
+    return (s.by ? s.by + ' - ' : '') + new Date(s.time).toLocaleString();
+  }
+
+  function approvedTile(s) {
+    const box = document.createElement('div');
+    box.className = 'shot';
+    const link = document.createElement('a');
+    link.href = fullUrl(s.id);
+    link.title = caption(s);
+    const img = document.createElement('img');
+    img.src = link.href;
+    img.alt = 'Submitted screenshot';
+    img.loading = 'lazy';
+    link.appendChild(img);
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (held) { held = false; return; } // a press and hold just opened the menu
+      openViewer(s.id, false);
+    });
+    box.appendChild(link);
+    addMenu(box, s.id);
+    return box;
+  }
+
+  function pendingTile(s) {
+    const box = document.createElement('div');
+    box.className = 'shot pending';
+    box.title = caption(s);
+    const blur = document.createElement('div');
+    blur.className = 'blurred';
+    const img = document.createElement('img');
+    img.src = fullUrl(s.id) + '&thumb=1'; // only a tiny preview: the real picture stays hidden until approved
+    img.alt = '';
+    blur.appendChild(img);
+    box.appendChild(blur);
+    if (me.canReview) {
+      const view = document.createElement('button');
+      view.className = 'pending-text view';
+      view.textContent = 'View';
+      view.addEventListener('click', () => openViewer(s.id, true));
+      box.appendChild(view);
+      addMenu(box, s.id);
+    } else {
+      const text = document.createElement('div');
+      text.className = 'pending-text';
+      text.textContent = 'Awaiting moderator approval';
+      box.appendChild(text);
+    }
+    return box;
+  }
+
+  // ---- Right click (or press and hold on a phone): moderators and the admin only ----
   let held = false;
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.hidden = true;
   document.body.appendChild(menu);
   const closeMenu = () => { menu.hidden = true; };
-  function showMenu(x, y, id, href) {
+  function addMenu(box, id) {
+    box.addEventListener('contextmenu', (e) => {
+      if (!me.canReview) return; // everyone else gets their browser's normal menu
+      e.preventDefault();
+      showMenu(e.clientX, e.clientY, id);
+    });
+    let hold;
+    box.addEventListener('touchstart', (e) => {
+      if (!me.canReview) return;
+      const touch = e.touches[0];
+      hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
+    }, { passive: true });
+    ['touchmove', 'touchend', 'touchcancel'].forEach((type) => box.addEventListener(type, () => clearTimeout(hold), { passive: true }));
+  }
+  function showMenu(x, y, id) {
     menu.textContent = '';
     const title = document.createElement('div');
     title.className = 'menu-title';
     title.textContent = 'Choose Option';
     menu.appendChild(title);
-    [['Open', () => { big.src = href; viewer.hidden = false; }], ['Delete', () => removePicture(id)], ['Cancel', () => {}]].forEach(([label, action]) => {
+    [['Open', () => openViewer(id, false)], ['Delete', () => removePicture(id)], ['Cancel', () => {}]].forEach(([label, action]) => {
       const row = document.createElement('button');
       row.className = 'menu-row';
       row.textContent = label;
@@ -126,60 +209,41 @@ if (boss) {
   }
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
   document.addEventListener('scroll', closeMenu, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    closeMenu();
+    closeViewer();
+  });
 
-  async function removePicture(id) {
-    const headers = password ? { Authorization: 'Bearer ' + password } : {}; // moderators are recognised by their Discord login instead
-    const response = await fetch('/api/submissions?boss=' + bossId + '&id=' + id, { method: 'DELETE', headers });
-    const data = await response.json();
-    if (!response.ok) {
-      if (response.status === 401 && password) logOut();
-      return say(data.error, true);
+  // ---- Admin password login (remembered on this browser) ----
+  function showAdminState() {
+    adminButton.textContent = me.isAdmin ? 'Log out of admin' : 'Admin login';
+  }
+  adminButton.addEventListener('click', async () => {
+    if (me.isAdmin) {
+      await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logout: true }) });
+      location.reload();
+      return;
     }
-    say('Picture deleted.');
-    shown = '';
-    load(true);
-  }
-
-  function logOut() {
-    password = '';
-    try { sessionStorage.removeItem('lbb-admin'); } catch (e) { /* nothing to clear */ }
-    adminButton.textContent = 'Admin login';
-    shown = '';
-    load();
-  }
-
-  adminButton.addEventListener('click', () => {
-    if (password) return logOut();
     loginForm.hidden = !loginForm.hidden;
     if (!loginForm.hidden) document.getElementById('pass').focus();
   });
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const typed = document.getElementById('pass').value;
-    const response = await fetch('/api/admin', { method: 'POST', headers: { Authorization: 'Bearer ' + typed } });
-    const data = await response.json();
-    if (!response.ok) return say(data.error, true);
-    password = typed;
-    try { sessionStorage.setItem('lbb-admin', typed); } catch (err) { /* works for this visit only */ }
-    document.getElementById('pass').value = '';
-    loginForm.hidden = true;
-    adminButton.textContent = 'Log out of admin';
-    say('Admin mode: right click a picture to delete it.');
-    shown = '';
-    load();
-  });
-  if (password) adminButton.textContent = 'Log out of admin';
-  window.whoAmI.then((me) => {
-    isMod = Boolean(me.isMod);
-    if (isMod && !password) say('Moderator: right click a picture to delete it.');
+    const response = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: document.getElementById('pass').value }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return say(data.error || 'Login failed.', true);
+    location.reload();
   });
 
-  // Shrinks a picture so it is quick to send and fits in the database
-  async function shrink(file) {
-    const bitmap = await createImageBitmap(file);
-    let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    let quality = 0.85;
+  // ---- Posting pictures ----
+  // Shrinks a picture to fit under a size; used for the full picture and for the tiny blurred preview
+  async function shrink(bitmap, longestSide, limit, quality) {
+    let scale = Math.min(1, longestSide / Math.max(bitmap.width, bitmap.height));
     for (let attempt = 0; attempt < 8; attempt++) {
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -189,7 +253,7 @@ if (boss) {
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const url = canvas.toDataURL('image/jpeg', quality);
-      if (url.length < 780000) return url;
+      if (url.length < limit) return url;
       quality = Math.max(0.5, quality - 0.1);
       scale *= 0.85;
     }
@@ -197,20 +261,19 @@ if (boss) {
   }
 
   async function upload(files) {
+    if (!canPost()) return say(me.loggedIn ? 'Only members of the clan Discord server can post.' : 'Please log in with Discord to post a screenshot.', true);
     const pictures = files.filter((f) => f.type.startsWith('image/'));
     if (!pictures.length) return say('Only picture files can be added.', true);
     let done = 0;
+    let waiting = 0;
     for (const file of pictures) {
       say('Uploading ' + (done + 1) + ' of ' + pictures.length + '...');
       try {
-        const image = await shrink(file);
-        const response = await fetch('/api/submissions?boss=' + bossId, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
+        const bitmap = await createImageBitmap(file);
+        const image = await shrink(bitmap, 1600, 780000, 0.85);
+        const thumb = await shrink(bitmap, 48, 15000, 0.6);
+        const data = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, thumb }) });
+        if (data.status === 'pending') waiting++;
         done++;
       } catch (error) {
         say('Could not upload: ' + error.message, true);
@@ -218,14 +281,18 @@ if (boss) {
         return;
       }
     }
-    say(done === 1 ? 'Picture added.' : done + ' pictures added.');
+    const added = done === 1 ? 'Picture added' : done + ' pictures added';
+    say(waiting ? added + '. A moderator will approve it soon.' : added + '.');
     await load(true);
   }
 
-  ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); if (canPost()) drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => upload([...e.dataTransfer.files]));
-  document.getElementById('hint').addEventListener('click', () => fileInput.click());
+  hint.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return; // the login link
+    if (canPost()) fileInput.click();
+  });
   fileInput.addEventListener('change', () => { upload([...fileInput.files]); fileInput.value = ''; });
   document.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData ? e.clipboardData.files : [])];
@@ -233,10 +300,27 @@ if (boss) {
   });
   // Stop a picture dropped just outside the box from replacing the page
   ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
-  viewer.addEventListener('click', () => { viewer.hidden = true; big.removeAttribute('src'); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') viewer.click(); });
 
-  load(true);
+  // ---- Start ----
+  window.whoAmI.then((who) => {
+    me = who;
+    showAdminState();
+    if (!canPost()) {
+      drop.classList.add('locked');
+      hint.textContent = '';
+      if (me.loggedIn) {
+        hint.textContent = 'Only members of the clan Discord server can post screenshots.';
+      } else {
+        const link = document.createElement('a');
+        link.href = '/api/auth/login?next=' + encodeURIComponent(location.pathname + location.search);
+        link.textContent = 'Log in with Discord';
+        hint.append(link, ' to post a screenshot.');
+      }
+    }
+    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click View on a blurred picture to approve or deny it. Right click any picture to delete it.');
+    shown = '';
+    load(true);
+  });
   // Pick up pictures that other people add, but only while this page is on screen
   setInterval(() => { if (!document.hidden) load(); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

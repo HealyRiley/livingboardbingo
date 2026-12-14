@@ -1,44 +1,87 @@
-// Shared submissions for each boss: a list of screenshots that everyone can see.
-//   GET  /api/submissions?boss=zulrah   -> the list (newest first), without the pictures themselves
-//   POST /api/submissions?boss=zulrah   -> add one picture, sent as { image: "data:image/jpeg;base64,..." }
-//   DELETE /api/submissions?boss=zulrah&id=<id> -> remove a picture (admin password or a Discord moderator login needed)
-// There is no login yet, so anyone can add a picture. A limit on uploads per minute stops spam.
+// Shared submissions for each boss.
+//   GET    /api/submissions?boss=zulrah            -> the list, newest first: [{ id, time, status, by }]
+//   POST   /api/submissions?boss=zulrah            -> add a picture { image, thumb } (Discord clan member or admin)
+//   PATCH  /api/submissions?boss=zulrah&id=<id>    -> { action: 'approve' } (moderator or admin)
+//   DELETE /api/submissions?boss=zulrah&id=<id>    -> deny / delete (moderator or admin)
+// Pictures from ordinary members wait as 'pending' until a moderator approves them. Until then only
+// moderators can see the real picture; everyone else gets a tiny blurred preview.
 const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
-const { getSession } = require('./_session');
+const { getSession, isAdminSession } = require('./_session');
 
 const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
 const MAX_LISTED = 100; // how many pictures a boss page shows
-const MAX_BASE64 = 800000; // about 600 KB of picture, which the free database accepts
+const MAX_BASE64 = 800000; // about 600 KB of picture, which the database accepts in one go
+const MAX_THUMB = 20000; // the tiny preview
 const UPLOADS_PER_MINUTE = 12;
 const FORMATS = { 'image/jpeg': [0xff, 0xd8], 'image/png': [0x89, 0x50], 'image/webp': [0x52, 0x49] }; // first bytes of each file type
+const PICTURE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
+
+// Checks a picture sent by the browser; returns "type|data" ready to store, or null
+function parsePicture(dataUrl, maxLength) {
+  const match = PICTURE.exec(String(dataUrl || ''));
+  if (!match) return null;
+  const [, type, data] = match;
+  if (data.length > maxLength) return null;
+  const start = Buffer.from(data.slice(0, 8), 'base64');
+  if (start[0] !== FORMATS[type][0] || start[1] !== FORMATS[type][1]) return null;
+  return type + '|' + data;
+}
+
+// The list holds picture ids; each picture's details are stored under its own key.
+// (Pictures from before approvals existed are stored in the list as JSON and count as approved.)
+async function readList(listKey, count) {
+  const rows = (await redis('LRANGE', listKey, 0, count - 1)) || [];
+  const ids = rows.map((row) => (row.startsWith('{') ? null : row));
+  const details = ids.some(Boolean) ? await redis('MGET', ...ids.filter(Boolean).map((id) => 'lbb:sub:' + id)) : [];
+  let next = 0;
+  return rows.map((row, i) => {
+    if (!ids[i]) return { row, ...JSON.parse(row), status: 'approved' };
+    const stored = details[next++];
+    return stored ? { row, ...JSON.parse(stored) } : null;
+  }).filter(Boolean);
+}
 
 module.exports = async function handler(req, res) {
   try {
     const boss = String((req.query && req.query.boss) || '');
     if (!BOSSES.includes(boss)) return res.status(400).json({ error: 'Unknown boss.' });
     const listKey = 'lbb:subs:' + boss;
+    const id = String((req.query && req.query.id) || '');
 
     if (req.method === 'GET') {
-      const rows = (await redis('LRANGE', listKey, 0, MAX_LISTED - 1)) || [];
+      const list = await readList(listKey, MAX_LISTED);
       // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      return res.status(200).json({ submissions: rows.map((row) => JSON.parse(row)) });
+      return res.status(200).json({ submissions: list.map(({ id: pid, time, status, by }) => ({ id: pid, time, status, by: by || null })) });
     }
 
-    if (req.method === 'DELETE') {
+    if (req.method === 'PATCH' || req.method === 'DELETE') {
       if (!(await canModerate(req, res))) return;
-      const id = String((req.query && req.query.id) || '');
       if (!/^[0-9a-f]{16}$/.test(id)) return res.status(400).json({ error: 'Bad picture id.' });
-      const rows = (await redis('LRANGE', listKey, 0, -1)) || [];
-      const row = rows.find((r) => JSON.parse(r).id === id);
-      if (row) await redis('LREM', listKey, 0, row);
-      await redis('DEL', 'lbb:img:' + id);
+      const list = await readList(listKey, 1000);
+      const item = list.find((entry) => entry.id === id);
+      if (!item) return res.status(404).json({ error: 'That picture is no longer there.' });
+      if (req.method === 'PATCH') {
+        const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+        if (body.action !== 'approve') return res.status(400).json({ error: 'Unknown action.' });
+        if (item.row.startsWith('{')) return res.status(200).json({ ok: true }); // older pictures are already approved
+        const { row, ...details } = item;
+        await redis('SET', 'lbb:sub:' + id, JSON.stringify({ ...details, status: 'approved', approvedAt: Date.now() }));
+        return res.status(200).json({ ok: true });
+      }
+      await redis('LREM', listKey, 0, item.row);
+      await redis('DEL', 'lbb:img:' + id, 'lbb:thumb:' + id, 'lbb:sub:' + id);
       return res.status(200).json({ ok: true });
     }
 
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET, POST or DELETE.' });
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET, POST, PATCH or DELETE.' });
+
+    // Only clan members logged in with Discord (or the admin) can post
+    const [session, isAdmin] = await Promise.all([getSession(req), isAdminSession(req)]);
+    if (!isAdmin && !session) return res.status(401).json({ error: 'Please log in with Discord to post a screenshot.' });
+    if (!isAdmin && !session.isMember) return res.status(403).json({ error: 'Only members of the clan Discord server can post.' });
 
     const ip = String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
     const limitKey = 'lbb:limit:' + ip;
@@ -47,20 +90,24 @@ module.exports = async function handler(req, res) {
     if (used > UPLOADS_PER_MINUTE) return res.status(429).json({ error: 'Too many uploads. Wait a minute and try again.' });
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image || ''));
-    if (!match) return res.status(400).json({ error: 'That is not a picture I can use.' });
-    const [, type, data] = match;
-    if (data.length > MAX_BASE64) return res.status(413).json({ error: 'That picture is too big.' });
-    const start = Buffer.from(data.slice(0, 8), 'base64');
-    if (start[0] !== FORMATS[type][0] || start[1] !== FORMATS[type][1]) return res.status(400).json({ error: 'That is not a picture I can use.' });
+    const image = parsePicture(body.image, MAX_BASE64);
+    const thumb = parsePicture(body.thumb, MAX_THUMB);
+    if (!image || !thumb) return res.status(400).json({ error: 'That is not a picture I can use (or it is too big).' });
 
-    const id = crypto.randomBytes(8).toString('hex');
-    await redis('SET', 'lbb:img:' + id, type + '|' + data);
-    const entry = { id, time: Date.now() };
-    const session = await getSession(req).catch(() => null);
-    if (session) Object.assign(entry, { by: session.name, userId: session.userId }); // who sent it, if logged in
-    await redis('LPUSH', listKey, JSON.stringify(entry));
-    return res.status(200).json({ ok: true, id });
+    const newId = crypto.randomBytes(8).toString('hex');
+    const trusted = isAdmin || session.isMod; // moderators' and the admin's own pictures don't need approval
+    const details = {
+      id: newId,
+      time: Date.now(),
+      status: trusted ? 'approved' : 'pending',
+      by: session ? session.name : 'Admin',
+      userId: session ? session.userId : null,
+    };
+    await redis('SET', 'lbb:img:' + newId, image);
+    await redis('SET', 'lbb:thumb:' + newId, thumb);
+    await redis('SET', 'lbb:sub:' + newId, JSON.stringify(details));
+    await redis('LPUSH', listKey, newId);
+    return res.status(200).json({ ok: true, id: newId, status: details.status });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

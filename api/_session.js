@@ -5,7 +5,9 @@ const { redis } = require('./_redis');
 const discord = require('./_discord');
 
 const COOKIE = 'lbb_session';
-const DAYS = 30;
+const ADMIN_COOKIE = 'lbb_admin';
+const DAYS = 30; // a login is forgotten after 30 days without visiting; every visit pushes this back
+const COOKIE_SECONDS = 365 * 86400; // the browser keeps the cookie; the server decides if it's still valid
 const RECHECK_MS = 10 * 60 * 1000; // ask Discord again every 10 minutes, so removed moderators lose access
 
 function readCookie(req, name) {
@@ -22,7 +24,7 @@ async function createSession(res, req, tokens, who) {
   const id = crypto.randomBytes(32).toString('hex');
   const session = { ...who, ...tokens, checkedAt: Date.now() };
   await redis('SET', 'lbb:session:' + id, JSON.stringify(session), 'EX', DAYS * 86400);
-  res.setHeader('Set-Cookie', cookie(COOKIE, id, DAYS * 86400, req));
+  res.setHeader('Set-Cookie', cookie(COOKIE, id, COOKIE_SECONDS, req));
 }
 
 // Returns the logged-in person (re-checked with Discord when due), or null
@@ -33,7 +35,7 @@ async function getSession(req) {
   const stored = await redis('GET', key);
   if (!stored) return null;
   let session = JSON.parse(stored);
-  if (Date.now() - session.checkedAt > RECHECK_MS) {
+  if (Date.now() - session.checkedAt > RECHECK_MS) { // (saving it again below also restarts the 30 days)
     try {
       if (Date.now() > session.expires - 60000) Object.assign(session, await discord.refresh(session.refreshToken));
       Object.assign(session, await discord.lookUp(session.accessToken), { checkedAt: Date.now() });
@@ -53,4 +55,30 @@ async function endSession(req, res) {
   res.setHeader('Set-Cookie', cookie(COOKIE, '', 0, req));
 }
 
-module.exports = { readCookie, cookie, createSession, getSession, endSession };
+// ---- Admin password logins, remembered by the browser in the same way ----
+async function createAdminSession(res, req) {
+  const id = crypto.randomBytes(32).toString('hex');
+  await redis('SET', 'lbb:admin:' + id, '1', 'EX', DAYS * 86400);
+  res.setHeader('Set-Cookie', cookie(ADMIN_COOKIE, id, COOKIE_SECONDS, req));
+}
+
+async function isAdminSession(req) {
+  const id = readCookie(req, ADMIN_COOKIE);
+  if (!/^[0-9a-f]{64}$/.test(id)) return false;
+  return (await redis('EXPIRE', 'lbb:admin:' + id, DAYS * 86400)) === 1; // 1 means it exists (and restarts the 30 days)
+}
+
+async function endAdminSession(req, res) {
+  const id = readCookie(req, ADMIN_COOKIE);
+  if (/^[0-9a-f]{64}$/.test(id)) await redis('DEL', 'lbb:admin:' + id);
+  res.setHeader('Set-Cookie', cookie(ADMIN_COOKIE, '', 0, req));
+}
+
+// Moderator or admin? Used to decide who may approve, deny and delete
+async function canReview(req) {
+  if (await isAdminSession(req)) return true;
+  const session = await getSession(req).catch(() => null);
+  return Boolean(session && session.isMod);
+}
+
+module.exports = { readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };

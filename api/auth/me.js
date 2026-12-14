@@ -1,13 +1,17 @@
-// Who is logged in on this browser (or { loggedIn: false })
-const { getSession } = require('../_session');
+// Who is logged in on this browser: their Discord login (if any) and whether the admin password was used
+const { getSession, isAdminSession } = require('../_session');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   try {
-    const session = await getSession(req);
-    if (!session) return res.status(200).json({ loggedIn: false });
-    return res.status(200).json({ loggedIn: true, name: session.name, avatar: session.avatar, isMember: session.isMember, isMod: session.isMod });
+    const [session, isAdmin] = await Promise.all([getSession(req), isAdminSession(req)]);
+    const me = session
+      ? { loggedIn: true, name: session.name, avatar: session.avatar, isMember: session.isMember, isMod: session.isMod }
+      : { loggedIn: false, isMod: false };
+    me.isAdmin = isAdmin;
+    me.canReview = isAdmin || me.isMod;
+    return res.status(200).json(me);
   } catch (error) {
-    return res.status(200).json({ loggedIn: false, error: error.message });
+    return res.status(200).json({ loggedIn: false, isAdmin: false, canReview: false, error: error.message });
   }
 };
