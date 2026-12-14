@@ -1,6 +1,6 @@
 // Board size: a rectangle of flat-topped hexagons, with one team's house in each corner
-const COLUMNS = 11; // keep this odd so the left and right sides match
-const ROWS = 8;
+const COLUMNS = 13; // keep this odd so the left and right sides match
+const ROWS = 7;
 const SIZE = 48; // distance from a hexagon's centre to its corner, in pixels
 const GAP = 3; // each hexagon is drawn this much smaller, which leaves a small gap between them
 const PADDING = 60; // space around the board for the corner houses
@@ -37,10 +37,10 @@ const corners = (x, y, radius) => [0, 1, 2, 3, 4, 5].map((i) => {
   return (x + radius * Math.cos(angle)).toFixed(1) + ',' + (y + radius * Math.sin(angle)).toFixed(1);
 }).join(' ');
 
-// ---- The board is one rounded, slightly lumpy island ----
-// Hexagons are kept if they fall inside an oval whose edge wobbles a little, which gives a single organic shape.
-// Change the three numbers in WOBBLE to get a different outline (strength, number of lumps, rotation).
-const WOBBLE = [[0.05, 2, 1.3], [0.03, 3, 0.4], [0.02, 5, 2.0]];
+// ---- The board is one rounded square, so the four teams sit evenly around it ----
+// A hexagon is kept if it is inside a square with rounded corners. SQUARENESS 2 would be a circle; higher is squarer.
+const SQUARENESS = 3;
+const SIZE_OF_BOARD = 0.75; // makes the island bigger or smaller
 const gridWidth = 1.5 * SIZE * (COLUMNS - 1) + 2 * SIZE;
 const gridHeight = hexHeight * (ROWS + 0.5);
 const offsets = (col, row) => {
@@ -52,34 +52,33 @@ const tiles = [];
 for (let row = 0; row < ROWS; row++) {
   for (let col = 0; col < COLUMNS; col++) {
     const { nx, ny } = offsets(col, row);
-    const angle = Math.atan2(ny, nx);
-    const edge = 1 + WOBBLE.reduce((sum, [amount, lumps, turn]) => sum + amount * Math.sin(lumps * angle + turn), 0);
-    if (Math.hypot(nx, ny) <= 1.02 * edge) tiles.push({ col, row });
+    if (Math.abs(nx) ** SQUARENESS + Math.abs(ny) ** SQUARENESS <= SIZE_OF_BOARD) tiles.push({ col, row });
   }
 }
 
-// Each team's house stands on an empty hexagon-sized spot just off the island, towards its corner of the board
+// Each team gets an empty hexagon-sized spot touching the island, as close as possible to its corner of the board
 const occupied = new Set(tiles.map((t) => t.col + ',' + t.row));
 const around = (col, row) => {
   const odd = Math.abs(col % 2); // odd columns sit half a hexagon lower
   return [[col, row - 1], [col, row + 1], [col - 1, row - 1 + odd], [col - 1, row + odd], [col + 1, row - 1 + odd], [col + 1, row + odd]];
 };
+const spots = new Map();
+tiles.forEach((t) => around(t.col, t.row).forEach(([col, row]) => {
+  if (!occupied.has(col + ',' + row)) spots.set(col + ',' + row, { col, row });
+}));
+const boardCentre = { x: PADDING + gridWidth / 2, y: PADDING + gridHeight / 2 };
+const reachOut = Math.min(gridWidth, gridHeight) / 2; // how far out along each diagonal the corner points are
 TEAMS.forEach((team) => {
+  const goalX = boardCentre.x + team.dx * reachOut;
+  const goalY = boardCentre.y + team.dy * reachOut;
   let best = null;
-  tiles.forEach((t) => {
-    const { nx, ny } = offsets(t.col, t.row);
-    const reach = team.dx * nx + team.dy * ny;
-    if (!best || reach > best.reach) best = { reach, col: t.col, row: t.row };
+  spots.forEach((spot) => {
+    const p = centre(spot.col, spot.row);
+    const distance = Math.hypot(p.x - goalX, p.y - goalY);
+    if (!best || distance < best.distance) best = { distance, col: spot.col, row: spot.row };
   });
-  let spot = null;
-  around(best.col, best.row).forEach(([col, row]) => {
-    if (occupied.has(col + ',' + row)) return;
-    const { nx, ny } = offsets(col, row);
-    const reach = team.dx * nx + team.dy * ny;
-    if (!spot || reach > spot.reach) spot = { reach, col, row };
-  });
-  team.col = spot.col;
-  team.row = spot.row;
+  team.col = best.col;
+  team.row = best.row;
 });
 
 tiles.forEach(({ col, row }) => {
@@ -102,11 +101,12 @@ TEAMS.forEach((team) => {
 });
 
 // Fit the drawing to the board and houses, with a little room around the edge
-const spots = tiles.concat(TEAMS);
-const xs = spots.map((t) => centre(t.col, t.row).x);
-const ys = spots.map((t) => centre(t.col, t.row).y);
+const everything = tiles.concat(TEAMS);
+const xs = everything.map((t) => centre(t.col, t.row).x);
+const ys = everything.map((t) => centre(t.col, t.row).y);
 const minX = Math.min(...xs) - SIZE - 60;
 const maxX = Math.max(...xs) + SIZE + 60;
 const minY = Math.min(...ys) - hexHeight / 2 - 60;
 const maxY = Math.max(...ys) + hexHeight / 2 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
+
