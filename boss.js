@@ -49,9 +49,10 @@ if (boss) {
     if (!text.startsWith('Uploading')) fade = setTimeout(() => { status.textContent = ''; }, 6000);
   };
 
-  async function load() {
+  // Ordinary checks can be shared between visitors by Vercel's cache; after your own change, ask for a fresh copy
+  async function load(fresh) {
     try {
-      const response = await fetch('/api/submissions?boss=' + bossId + '&t=' + Date.now());
+      const response = await fetch('/api/submissions?boss=' + bossId + (fresh ? '&t=' + Date.now() : ''));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       const ids = data.submissions.map((s) => s.id).join() + (password ? '|admin' : '');
@@ -96,7 +97,7 @@ if (boss) {
     }
     say('Picture deleted.');
     shown = '';
-    load();
+    load(true);
   }
 
   function logOut() {
@@ -168,12 +169,12 @@ if (boss) {
         done++;
       } catch (error) {
         say('Could not upload: ' + error.message, true);
-        await load();
+        await load(true);
         return;
       }
     }
     say(done === 1 ? 'Picture added.' : done + ' pictures added.');
-    await load();
+    await load(true);
   }
 
   ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('over'); }));
@@ -190,6 +191,8 @@ if (boss) {
   viewer.addEventListener('click', () => { viewer.hidden = true; big.removeAttribute('src'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') viewer.click(); });
 
-  load();
-  setInterval(load, 15000); // pick up pictures that other people add
+  load(true);
+  // Pick up pictures that other people add, but only while this page is on screen
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }

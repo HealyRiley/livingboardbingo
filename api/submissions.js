@@ -21,7 +21,8 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'GET') {
       const rows = (await redis('LRANGE', listKey, 0, MAX_LISTED - 1)) || [];
-      res.setHeader('Cache-Control', 'no-store');
+      // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
       return res.status(200).json({ submissions: rows.map((row) => JSON.parse(row)) });
     }
 
