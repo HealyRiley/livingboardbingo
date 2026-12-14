@@ -1,9 +1,9 @@
 // Board size: a rectangle of flat-topped hexagons, with one team's house in each corner
-const COLUMNS = 19; // keep this odd so the left and right sides match
-const ROWS = 13;
-const SIZE = 24; // distance from a hexagon's centre to its corner, in pixels
-const GAP = 1.5; // each hexagon is drawn this much smaller, which leaves a small gap between them
-const PADDING = 40; // space around the board for the corner houses
+const COLUMNS = 13; // keep this odd so the left and right sides match
+const ROWS = 9;
+const SIZE = 48; // distance from a hexagon's centre to its corner, in pixels
+const GAP = 3; // each hexagon is drawn this much smaller, which leaves a small gap between them
+const PADDING = 80; // space around the board for the corner houses
 
 const TEAMS = [
   { name: 'Team 1', roof: ['#e0513f', '#b8372a', '#7d2118'], dx: -1, dy: -1 }, // dx/dy: which side of the board the house goes on
@@ -27,7 +27,6 @@ const centre = (col, row) => ({
 });
 
 const svg = document.getElementById('map');
-svg.style.maxWidth = 'none';
 
 // A soft light-to-dark shade on each hexagon
 const defs = make('defs');
@@ -46,7 +45,7 @@ const corners = (x, y, radius) => [0, 1, 2, 3, 4, 5].map((i) => {
 // ---- The board is one rounded, slightly lumpy island ----
 // Hexagons are kept if they fall inside an oval whose edge wobbles a little, which gives a single organic shape.
 // Change the three numbers in WOBBLE to get a different outline (strength, number of lumps, rotation).
-const WOBBLE = [[0.07, 2, 1.3], [0.05, 3, 0.4], [0.03, 5, 2.0]];
+const WOBBLE = [[0.05, 2, 1.3], [0.03, 3, 0.4], [0.02, 5, 2.0]];
 const gridWidth = 1.5 * SIZE * (COLUMNS - 1) + 2 * SIZE;
 const gridHeight = hexHeight * (ROWS + 0.5);
 const offsets = (col, row) => {
@@ -60,7 +59,7 @@ for (let row = 0; row < ROWS; row++) {
     const { nx, ny } = offsets(col, row);
     const angle = Math.atan2(ny, nx);
     const edge = 1 + WOBBLE.reduce((sum, [amount, lumps, turn]) => sum + amount * Math.sin(lumps * angle + turn), 0);
-    if (Math.hypot(nx, ny) <= 0.98 * edge) tiles.push({ col, row });
+    if (Math.hypot(nx, ny) <= 1.02 * edge) tiles.push({ col, row });
   }
 }
 
@@ -90,12 +89,12 @@ TEAMS.forEach((team) => {
 
 tiles.forEach(({ col, row }) => {
   const { x, y } = centre(col, row);
-  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 1.5, SIZE - GAP) }));
+  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
   svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
 });
 
 // ---- Pixel-art house, drawn one square at a time in the style of the game ----
-const PIXEL = 1.5; // each sprite pixel is this big, so the house is about as wide as one hexagon
+const PIXEL = 3; // each sprite pixel is this big, so the house is about as wide as one hexagon
 const SPRITE_W = 32;
 const SPRITE_H = 29;
 
@@ -187,21 +186,21 @@ function drawHouse(roof) {
 }
 
 // A house on each team's spot, with a small wooden sign showing the team name
-const SIGN_W = 56;
-const SIGN_H = 16;
+const SIGN_W = 112;
+const SIGN_H = 32;
 TEAMS.forEach((team) => {
   const { x, y } = centre(team.col, team.row);
   const houseW = SPRITE_W * PIXEL;
   const houseH = SPRITE_H * PIXEL;
-  const house = make('g', { transform: 'translate(' + (x - houseW / 2) + ' ' + (y - houseH / 2 - 6) + ')' });
+  const house = make('g', { transform: 'translate(' + (x - houseW / 2) + ' ' + (y - houseH / 2 - 12) + ')' });
   house.appendChild(make('title', {}, team.name));
-  house.appendChild(make('ellipse', { cx: houseW / 2, cy: houseH + 1, rx: houseW * 0.55, ry: 4, fill: 'rgba(0,0,0,.3)' }));
+  house.appendChild(make('ellipse', { cx: houseW / 2, cy: houseH + 2, rx: houseW * 0.55, ry: 8, fill: 'rgba(0,0,0,.3)' }));
   house.appendChild(drawHouse(team.roof));
   const signX = (houseW - SIGN_W) / 2;
-  const signY = houseH - 5;
-  house.appendChild(make('rect', { x: signX, y: signY, width: SIGN_W, height: SIGN_H, rx: 2, fill: '#8a5424', stroke: '#2e1a08', 'stroke-width': 1.5 }));
-  house.appendChild(make('rect', { x: signX + 2, y: signY + 2, width: SIGN_W - 4, height: 2, fill: '#a8692f' }));
-  house.appendChild(make('text', { class: 'team-name', x: houseW / 2, y: signY + 12.5 }, team.name));
+  const signY = houseH - 10;
+  house.appendChild(make('rect', { x: signX, y: signY, width: SIGN_W, height: SIGN_H, rx: 4, fill: '#8a5424', stroke: '#2e1a08', 'stroke-width': 3 }));
+  house.appendChild(make('rect', { x: signX + 4, y: signY + 4, width: SIGN_W - 8, height: 4, fill: '#a8692f' }));
+  house.appendChild(make('text', { class: 'team-name', x: houseW / 2, y: signY + 25 }, team.name));
   svg.appendChild(house);
 });
 
@@ -209,10 +208,8 @@ TEAMS.forEach((team) => {
 const spots = tiles.concat(TEAMS);
 const xs = spots.map((t) => centre(t.col, t.row).x);
 const ys = spots.map((t) => centre(t.col, t.row).y);
-const minX = Math.min(...xs) - SIZE - 40;
-const maxX = Math.max(...xs) + SIZE + 40;
-const minY = Math.min(...ys) - hexHeight / 2 - 40;
-const maxY = Math.max(...ys) + hexHeight / 2 + 40;
+const minX = Math.min(...xs) - SIZE - 80;
+const maxX = Math.max(...xs) + SIZE + 80;
+const minY = Math.min(...ys) - hexHeight / 2 - 80;
+const maxY = Math.max(...ys) + hexHeight / 2 + 80;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
-svg.setAttribute('width', maxX - minX);
-svg.setAttribute('height', maxY - minY);
