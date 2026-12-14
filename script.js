@@ -28,12 +28,7 @@ const centre = (col, row) => ({
 
 const svg = document.getElementById('map');
 
-// A soft light-to-dark shade on each hexagon
-const defs = make('defs');
-const shade = make('linearGradient', { id: 'hex-shade', x1: 0, y1: 0, x2: 0, y2: 1 });
-shade.appendChild(make('stop', { offset: '0', 'stop-color': '#f1e8c9' }));
-shade.appendChild(make('stop', { offset: '1', 'stop-color': '#ddcf9f' }));
-defs.appendChild(shade);
+const defs = make('defs'); // holds the team colours
 svg.appendChild(defs);
 
 // Corner points of a flat-topped hexagon
@@ -94,19 +89,14 @@ tiles.forEach(({ col, row }) => {
 });
 
 // ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
-TEAMS.forEach((team, i) => {
-  const [light, mid, dark] = team.roof;
-  const id = 'team-shade-' + i;
-  const shade = make('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
-  shade.appendChild(make('stop', { offset: '0', 'stop-color': light }));
-  shade.appendChild(make('stop', { offset: '1', 'stop-color': mid }));
-  svg.querySelector('defs').appendChild(shade);
+TEAMS.forEach((team) => {
+  const [, mid, dark] = team.roof;
 
   const { x, y } = centre(team.col, team.row);
   const home = make('g');
   home.appendChild(make('title', {}, team.name));
   home.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-  home.appendChild(make('polygon', { points: corners(x, y, SIZE - GAP), fill: 'url(#' + id + ')', stroke: dark, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+  home.appendChild(make('polygon', { points: corners(x, y, SIZE - GAP), fill: mid, stroke: dark, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
   home.appendChild(make('text', { class: 'team-name', x, y: y + 8 }, team.name));
   svg.appendChild(home);
 });
