@@ -1,11 +1,12 @@
 // Shared submissions for each boss: a list of screenshots that everyone can see.
 //   GET  /api/submissions?boss=zulrah   -> the list (newest first), without the pictures themselves
 //   POST /api/submissions?boss=zulrah   -> add one picture, sent as { image: "data:image/jpeg;base64,..." }
-//   DELETE /api/submissions?boss=zulrah&id=<id> -> remove a picture (admin password needed)
+//   DELETE /api/submissions?boss=zulrah&id=<id> -> remove a picture (admin password or a Discord moderator login needed)
 // There is no login yet, so anyone can add a picture. A limit on uploads per minute stops spam.
 const crypto = require('crypto');
 const { redis } = require('./_redis');
-const { isAdmin } = require('./_admin');
+const { canModerate } = require('./_admin');
+const { getSession } = require('./_session');
 
 const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
 const MAX_LISTED = 100; // how many pictures a boss page shows
@@ -27,7 +28,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
-      if (!(await isAdmin(req, res))) return;
+      if (!(await canModerate(req, res))) return;
       const id = String((req.query && req.query.id) || '');
       if (!/^[0-9a-f]{16}$/.test(id)) return res.status(400).json({ error: 'Bad picture id.' });
       const rows = (await redis('LRANGE', listKey, 0, -1)) || [];
@@ -55,7 +56,10 @@ module.exports = async function handler(req, res) {
 
     const id = crypto.randomBytes(8).toString('hex');
     await redis('SET', 'lbb:img:' + id, type + '|' + data);
-    await redis('LPUSH', listKey, JSON.stringify({ id, time: Date.now() }));
+    const entry = { id, time: Date.now() };
+    const session = await getSession(req).catch(() => null);
+    if (session) Object.assign(entry, { by: session.name, userId: session.userId }); // who sent it, if logged in
+    await redis('LPUSH', listKey, JSON.stringify(entry));
     return res.status(200).json({ ok: true, id });
   } catch (error) {
     return res.status(500).json({ error: error.message });

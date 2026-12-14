@@ -38,6 +38,8 @@ if (boss) {
   let shown = '';
   let password = ''; // the admin password, kept only while this tab is open
   try { password = sessionStorage.getItem('lbb-admin') || ''; } catch (e) { /* private window: stay logged out */ }
+  let isMod = false; // logged in with Discord as a clan moderator
+  const canDelete = () => Boolean(password) || isMod;
   const adminButton = document.getElementById('adminButton');
   const loginForm = document.getElementById('login');
 
@@ -80,13 +82,13 @@ if (boss) {
         box.appendChild(link);
         // Right click (or press and hold on a phone) opens the menu, but only in admin mode
         box.addEventListener('contextmenu', (e) => {
-          if (!password) return; // everyone else gets their browser's normal menu
+          if (!canDelete()) return; // everyone else gets their browser's normal menu
           e.preventDefault();
           showMenu(e.clientX, e.clientY, s.id, link.href);
         });
         let hold;
         box.addEventListener('touchstart', (e) => {
-          if (!password) return;
+          if (!canDelete()) return;
           const touch = e.touches[0];
           hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, s.id, link.href); }, 600);
         }, { passive: true });
@@ -127,10 +129,11 @@ if (boss) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
   async function removePicture(id) {
-    const response = await fetch('/api/submissions?boss=' + bossId + '&id=' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + password } });
+    const headers = password ? { Authorization: 'Bearer ' + password } : {}; // moderators are recognised by their Discord login instead
+    const response = await fetch('/api/submissions?boss=' + bossId + '&id=' + id, { method: 'DELETE', headers });
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 401) logOut();
+      if (response.status === 401 && password) logOut();
       return say(data.error, true);
     }
     say('Picture deleted.');
@@ -167,6 +170,10 @@ if (boss) {
     load();
   });
   if (password) adminButton.textContent = 'Log out of admin';
+  window.whoAmI.then((me) => {
+    isMod = Boolean(me.isMod);
+    if (isMod && !password) say('Moderator: right click a picture to delete it.');
+  });
 
   // Shrinks a picture so it is quick to send and fits in the database
   async function shrink(file) {
