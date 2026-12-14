@@ -36,6 +36,10 @@ if (boss) {
   const viewer = document.getElementById('viewer');
   const big = document.getElementById('big');
   let shown = '';
+  let password = ''; // the admin password, kept only while this tab is open
+  try { password = sessionStorage.getItem('lbb-admin') || ''; } catch (e) { /* private window: stay logged out */ }
+  const adminButton = document.getElementById('adminButton');
+  const loginForm = document.getElementById('login');
 
   let fade;
   const say = (text, isError) => {
@@ -50,12 +54,14 @@ if (boss) {
       const response = await fetch('/api/submissions?boss=' + bossId + '&t=' + Date.now());
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      const ids = data.submissions.map((s) => s.id).join();
+      const ids = data.submissions.map((s) => s.id).join() + (password ? '|admin' : '');
       none.hidden = data.submissions.length > 0;
       if (ids === shown) return; // nothing new, so leave the pictures alone
       shown = ids;
       shots.textContent = '';
       data.submissions.forEach((s) => {
+        const box = document.createElement('div');
+        box.className = 'shot';
         const link = document.createElement('a');
         link.href = '/api/submission-image?id=' + s.id;
         link.title = new Date(s.time).toLocaleString();
@@ -65,12 +71,63 @@ if (boss) {
         img.loading = 'lazy';
         link.appendChild(img);
         link.addEventListener('click', (e) => { e.preventDefault(); big.src = link.href; viewer.hidden = false; });
-        shots.appendChild(link);
+        box.appendChild(link);
+        if (password) {
+          const remove = document.createElement('button');
+          remove.className = 'remove';
+          remove.textContent = 'Delete';
+          remove.addEventListener('click', () => removePicture(s.id));
+          box.appendChild(remove);
+        }
+        shots.appendChild(box);
       });
     } catch (error) {
       say('Could not load submissions: ' + error.message, true);
     }
   }
+
+  async function removePicture(id) {
+    if (!confirm('Delete this picture for everyone?')) return;
+    const response = await fetch('/api/submissions?boss=' + bossId + '&id=' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + password } });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 401) logOut();
+      return say(data.error, true);
+    }
+    say('Picture deleted.');
+    shown = '';
+    load();
+  }
+
+  function logOut() {
+    password = '';
+    try { sessionStorage.removeItem('lbb-admin'); } catch (e) { /* nothing to clear */ }
+    adminButton.textContent = 'Admin login';
+    shown = '';
+    load();
+  }
+
+  adminButton.addEventListener('click', () => {
+    if (password) return logOut();
+    loginForm.hidden = !loginForm.hidden;
+    if (!loginForm.hidden) document.getElementById('pass').focus();
+  });
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const typed = document.getElementById('pass').value;
+    const response = await fetch('/api/admin', { method: 'POST', headers: { Authorization: 'Bearer ' + typed } });
+    const data = await response.json();
+    if (!response.ok) return say(data.error, true);
+    password = typed;
+    try { sessionStorage.setItem('lbb-admin', typed); } catch (err) { /* works for this visit only */ }
+    document.getElementById('pass').value = '';
+    loginForm.hidden = true;
+    adminButton.textContent = 'Log out of admin';
+    say('Admin mode: you can delete pictures.');
+    shown = '';
+    load();
+  });
+  if (password) adminButton.textContent = 'Log out of admin';
 
   // Shrinks a picture so it is quick to send and fits in the database
   async function shrink(file) {
