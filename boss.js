@@ -71,21 +71,60 @@ if (boss) {
         img.alt = 'Submitted screenshot';
         img.loading = 'lazy';
         link.appendChild(img);
-        link.addEventListener('click', (e) => { e.preventDefault(); big.src = link.href; viewer.hidden = false; });
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (held) { held = false; return; } // a press and hold just opened the menu
+          big.src = link.href;
+          viewer.hidden = false;
+        });
         box.appendChild(link);
-        if (password) {
-          const remove = document.createElement('button');
-          remove.className = 'remove';
-          remove.textContent = 'Delete';
-          remove.addEventListener('click', () => removePicture(s.id));
-          box.appendChild(remove);
-        }
+        // Right click (or press and hold on a phone) opens the menu, but only in admin mode
+        box.addEventListener('contextmenu', (e) => {
+          if (!password) return; // everyone else gets their browser's normal menu
+          e.preventDefault();
+          showMenu(e.clientX, e.clientY, s.id, link.href);
+        });
+        let hold;
+        box.addEventListener('touchstart', (e) => {
+          if (!password) return;
+          const touch = e.touches[0];
+          hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, s.id, link.href); }, 600);
+        }, { passive: true });
+        ['touchmove', 'touchend', 'touchcancel'].forEach((type) => box.addEventListener(type, () => clearTimeout(hold), { passive: true }));
         shots.appendChild(box);
       });
     } catch (error) {
       say('Could not load submissions: ' + error.message, true);
     }
   }
+
+  // The right-click menu, styled like the game's
+  let held = false;
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.hidden = true;
+  document.body.appendChild(menu);
+  const closeMenu = () => { menu.hidden = true; };
+  function showMenu(x, y, id, href) {
+    menu.textContent = '';
+    const title = document.createElement('div');
+    title.className = 'menu-title';
+    title.textContent = 'Choose Option';
+    menu.appendChild(title);
+    [['Open', () => { big.src = href; viewer.hidden = false; }], ['Delete', () => removePicture(id)], ['Cancel', () => {}]].forEach(([label, action]) => {
+      const row = document.createElement('button');
+      row.className = 'menu-row';
+      row.textContent = label;
+      row.addEventListener('click', () => { closeMenu(); action(); });
+      menu.appendChild(row);
+    });
+    menu.hidden = false;
+    menu.style.left = Math.max(0, Math.min(x, innerWidth - menu.offsetWidth)) + 'px';
+    menu.style.top = Math.max(0, Math.min(y, innerHeight - menu.offsetHeight)) + 'px';
+  }
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('scroll', closeMenu, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
   async function removePicture(id) {
     if (!confirm('Delete this picture for everyone?')) return;
@@ -124,7 +163,7 @@ if (boss) {
     document.getElementById('pass').value = '';
     loginForm.hidden = true;
     adminButton.textContent = 'Log out of admin';
-    say('Admin mode: you can delete pictures.');
+    say('Admin mode: right click a picture to delete it.');
     shown = '';
     load();
   });
