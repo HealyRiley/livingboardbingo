@@ -5,7 +5,7 @@ const WIKI = 'https://oldschool.runescape.wiki/images/';
 const BOSSES = {
   zulrah: {
     name: 'Zulrah',
-    tileImage: 'Serpentine_visage.png', // the picture shown on the board tile
+    tileImage: 'Pet_snakeling.png', // the picture shown on the board tile (the boss's pet)
     items: [
       ['Tanzanite fang', 'Tanzanite_fang.png'],
       ['Magic fang', 'Magic_fang.png'],
@@ -19,7 +19,7 @@ const BOSSES = {
   },
   vorkath: {
     name: 'Vorkath',
-    tileImage: 'Draconic_visage.png',
+    tileImage: 'Vorki.png',
     items: [
       ['Dragonbone necklace', 'Dragonbone_necklace.png'],
       ['Skeletal visage', 'Skeletal_visage.png'],

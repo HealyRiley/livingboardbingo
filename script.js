@@ -97,11 +97,20 @@ tiles.forEach(({ col, row }, index) => {
   link.addEventListener('click', open);
   link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   link.appendChild(make('title', {}, boss.name));
-  link.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
-  const picture = make('image', { href: WIKI + boss.tileImage, x: x - 20, y: y - 40, width: 40, height: 40 });
+  // The pet fills the whole hexagon (cut to its shape), with the name in white along the bottom
+  const shape = corners(x, y, SIZE - GAP);
+  const clip = make('clipPath', { id: 'clip-' + index });
+  clip.appendChild(make('polygon', { points: shape }));
+  defs.appendChild(clip);
+  link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
+  const inside = make('g', { 'clip-path': 'url(#clip-' + index + ')' });
+  const picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
   picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
-  link.appendChild(picture);
-  link.appendChild(make('text', { class: 'tile-label', x, y: y + 26 }, boss.name));
+  inside.appendChild(picture);
+  inside.appendChild(make('rect', { x: x - SIZE, y: y + 12, width: SIZE * 2, height: 40, fill: 'rgba(0, 0, 0, .6)' }));
+  link.appendChild(inside);
+  link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
+  link.appendChild(make('text', { class: 'tile-label', x, y: y + 31 }, boss.name));
   svg.appendChild(link);
 });
 

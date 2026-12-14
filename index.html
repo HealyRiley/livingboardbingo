@@ -17,10 +17,11 @@
   .hex { fill: #d9d9d9; stroke: #8f8f8f; stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .hex-shadow { fill: rgba(0, 0, 0, .35); }
   .boss-tile { cursor: pointer; }
-  .boss-tile:hover .hex, .boss-tile:focus .hex { fill: #fff3b0; }
+  .boss-tile .hex-outline { fill: none; stroke: #8f8f8f; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .boss-tile:hover .hex-outline, .boss-tile:focus .hex-outline { stroke: #ffff00; }
   .boss-tile:focus { outline: none; }
   .boss-tile image { image-rendering: pixelated; pointer-events: none; }
-  .tile-label { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 22px; fill: #1b1b1b; text-anchor: middle; pointer-events: none; }
+  .tile-label { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 22px; fill: #fff; text-anchor: middle; pointer-events: none; }
   .team-name { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 24px; fill: #fff; stroke: none; text-anchor: middle; }
 </style>
 </head>
