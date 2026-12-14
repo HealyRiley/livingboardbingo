@@ -81,10 +81,28 @@ TEAMS.forEach((team) => {
   team.row = best.row;
 });
 
-tiles.forEach(({ col, row }) => {
+// Tiles that open a boss's submissions page. Each number is a position in the list of tiles (counting row by row).
+const BOSS_TILES = { 22: 'zulrah', 52: 'vorkath' };
+
+tiles.forEach(({ col, row }, index) => {
   const { x, y } = centre(col, row);
   svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-  svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+  const boss = BOSSES[BOSS_TILES[index]];
+  if (!boss) {
+    svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+    return;
+  }
+  const link = make('g', { class: 'boss-tile', role: 'link', tabindex: 0, 'aria-label': boss.name + ' submissions' });
+  const open = () => { location.href = 'boss.html?boss=' + BOSS_TILES[index]; };
+  link.addEventListener('click', open);
+  link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  link.appendChild(make('title', {}, boss.name));
+  link.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+  const picture = make('image', { href: WIKI + boss.tileImage, x: x - 20, y: y - 40, width: 40, height: 40 });
+  picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
+  link.appendChild(picture);
+  link.appendChild(make('text', { class: 'tile-label', x, y: y + 26 }, boss.name));
+  svg.appendChild(link);
 });
 
 // ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
