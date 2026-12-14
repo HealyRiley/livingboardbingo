@@ -6,10 +6,10 @@ const GAP = 3; // each hexagon is drawn this much smaller, which leaves a small 
 const PADDING = 72; // space around the board for the corner houses
 
 const TEAMS = [
-  { name: 'Team 1', roof: ['#e0513f', '#b8372a', '#7d2118'], col: 0, row: 0 },
-  { name: 'Team 2', roof: ['#4f8fe6', '#2f6cc4', '#1b4286'], col: COLUMNS - 1, row: 0 },
-  { name: 'Team 3', roof: ['#4fb868', '#2f9449', '#1b5f2e'], col: 0, row: ROWS - 1 },
-  { name: 'Team 4', roof: ['#a864cc', '#8447a8', '#552a70'], col: COLUMNS - 1, row: ROWS - 1 },
+  { name: 'Team 1', roof: ['#e0513f', '#b8372a', '#7d2118'], dx: -1, dy: -1 }, // dx/dy: which side of the board the house goes on
+  { name: 'Team 2', roof: ['#4f8fe6', '#2f6cc4', '#1b4286'], dx: 1, dy: -1 },
+  { name: 'Team 3', roof: ['#4fb868', '#2f9449', '#1b5f2e'], dx: -1, dy: 1 },
+  { name: 'Team 4', roof: ['#a864cc', '#8447a8', '#552a70'], dx: 1, dy: 1 },
 ];
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -26,12 +26,7 @@ const centre = (col, row) => ({
   y: PADDING + hexHeight / 2 + hexHeight * (row + (col % 2) / 2), // every other column sits half a hexagon lower
 });
 
-const width = 1.5 * SIZE * (COLUMNS - 1) + 2 * SIZE + PADDING * 2;
-const height = hexHeight * (ROWS + 0.5) + PADDING * 2;
 const svg = document.getElementById('map');
-svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-svg.setAttribute('width', width);
-svg.setAttribute('height', height);
 svg.style.maxWidth = 'none';
 
 // A soft light-to-dark shade on each hexagon
@@ -48,63 +43,40 @@ const corners = (x, y, radius) => [0, 1, 2, 3, 4, 5].map((i) => {
   return (x + radius * Math.cos(angle)).toFixed(1) + ',' + (y + radius * Math.sin(angle)).toFixed(1);
 }).join(' ');
 
-// ---- Give the board an irregular, island-like outline ----
-// Start with the full rectangle, then chip away at the edges. The same seed always gives the same shape.
-// Change SHAPE_SEED to get a different outline.
-const SHAPE_SEED = 7;
-const REMOVE_FRACTION = 0.2; // roughly how much of the rectangle gets carved away
-
-let seed = SHAPE_SEED * 2654435761 % 4294967296;
-const random = () => { // small seeded random number generator
-  seed = (seed + 0x6D2B79F5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+// ---- The board is one rounded, slightly lumpy island ----
+// Hexagons are kept if they fall inside an oval whose edge wobbles a little, which gives a single organic shape.
+// Change the three numbers in WOBBLE to get a different outline (strength, number of lumps, rotation).
+const WOBBLE = [[0.07, 2, 1.3], [0.05, 3, 0.4], [0.03, 5, 2.0]];
+const gridWidth = 1.5 * SIZE * (COLUMNS - 1) + 2 * SIZE;
+const gridHeight = hexHeight * (ROWS + 0.5);
+const offsets = (col, row) => {
+  const p = centre(col, row);
+  return { nx: (p.x - PADDING - gridWidth / 2) / (gridWidth / 2), ny: (p.y - PADDING - gridHeight / 2) / (gridHeight / 2) };
 };
 
-const key = (col, row) => col + ',' + row;
-const neighbours = (col, row) => {
-  const shift = col % 2 ? 0 : -1; // odd columns sit lower, so their diagonal neighbours differ
-  return [[col, row - 1], [col, row + 1], [col - 1, row], [col + 1, row], [col - 1, row + shift + 1], [col + 1, row + shift + 1]]
-    .filter(([c, r]) => c >= 0 && c < COLUMNS && r >= 0 && r < ROWS);
-};
-
-const tiles = new Set();
-for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLUMNS; col++) tiles.add(key(col, row));
-const isHome = (col, row) => TEAMS.some((t) => t.col === col && t.row === row);
-
-// Would taking this hexagon away split the board into separate pieces?
-function staysConnected(col, row) {
-  const remaining = [...tiles].filter((k) => k !== key(col, row));
-  const seen = new Set([remaining[0]]);
-  const queue = [remaining[0]];
-  while (queue.length) {
-    const [c, r] = queue.pop().split(',').map(Number);
-    neighbours(c, r).forEach(([nc, nr]) => {
-      const k = key(nc, nr);
-      if (tiles.has(k) && k !== key(col, row) && !seen.has(k)) { seen.add(k); queue.push(k); }
-    });
+const tiles = [];
+for (let row = 0; row < ROWS; row++) {
+  for (let col = 0; col < COLUMNS; col++) {
+    const { nx, ny } = offsets(col, row);
+    const angle = Math.atan2(ny, nx);
+    const edge = 1 + WOBBLE.reduce((sum, [amount, lumps, turn]) => sum + amount * Math.sin(lumps * angle + turn), 0);
+    if (Math.hypot(nx, ny) <= 0.98 * edge) tiles.push({ col, row });
   }
-  return seen.size === remaining.length;
 }
 
-const target = Math.round(COLUMNS * ROWS * (1 - REMOVE_FRACTION));
-let guard = 0;
-while (tiles.size > target && guard++ < 20000) {
-  const col = Math.floor(random() * COLUMNS);
-  const row = Math.floor(random() * ROWS);
-  if (!tiles.has(key(col, row)) || isHome(col, row)) continue;
-  const open = 6 - neighbours(col, row).filter(([c, r]) => tiles.has(key(c, r))).length; // sides facing empty space
-  if (open === 0 || (open < 2 && random() < 0.85)) continue; // mostly nibble at edges, rarely inland
-  // Never leave a hexagon dangling by one side, so the edge stays chunky rather than spindly
-  const left = (c, r) => neighbours(c, r).filter(([a, b]) => tiles.has(key(a, b)) && key(a, b) !== key(col, row)).length;
-  if (neighbours(col, row).some(([c, r]) => tiles.has(key(c, r)) && left(c, r) < 3)) continue;
-  if (!staysConnected(col, row)) continue;
-  tiles.delete(key(col, row));
-}
+// Each team's house goes on the hexagon furthest out towards its corner of the board
+TEAMS.forEach((team) => {
+  let best = null;
+  tiles.forEach((t) => {
+    const { nx, ny } = offsets(t.col, t.row);
+    const reach = team.dx * nx + team.dy * ny;
+    if (!best || reach > best.reach) best = { reach, col: t.col, row: t.row };
+  });
+  team.col = best.col;
+  team.row = best.row;
+});
 
-tiles.forEach((k) => {
-  const [col, row] = k.split(',').map(Number);
+tiles.forEach(({ col, row }) => {
   const { x, y } = centre(col, row);
   svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
   svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
@@ -216,3 +188,14 @@ TEAMS.forEach((team) => {
   house.appendChild(make('text', { class: 'team-name', x: SPRITE_W * PIXEL / 2, y: signY + 27 }, team.name));
   svg.appendChild(house);
 });
+
+// Fit the drawing to the board and houses, with a little room around the edge
+const xs = tiles.map((t) => centre(t.col, t.row).x);
+const ys = tiles.map((t) => centre(t.col, t.row).y);
+const minX = Math.min(...xs) - SIZE - 80;
+const maxX = Math.max(...xs) + SIZE + 80;
+const minY = Math.min(...ys) - hexHeight / 2 - 80;
+const maxY = Math.max(...ys) + hexHeight / 2 + 80;
+svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
+svg.setAttribute('width', maxX - minX);
+svg.setAttribute('height', maxY - minY);
