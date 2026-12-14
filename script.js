@@ -23,7 +23,7 @@ const make = (tag, attrs = {}, text) => {
 const hexHeight = Math.sqrt(3) * SIZE;
 const centre = (col, row) => ({
   x: PADDING + SIZE + 1.5 * SIZE * col,
-  y: PADDING + hexHeight / 2 + hexHeight * (row + (col % 2) / 2), // every other column sits half a hexagon lower
+  y: PADDING + hexHeight / 2 + hexHeight * (row + Math.abs(col % 2) / 2), // every other column sits half a hexagon lower
 });
 
 const svg = document.getElementById('map');
@@ -93,115 +93,22 @@ tiles.forEach(({ col, row }) => {
   svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
 });
 
-// ---- Pixel-art house, drawn one square at a time in the style of the game ----
-const PIXEL = 3; // each sprite pixel is this big, so the house is about as wide as one hexagon
-const SPRITE_W = 32;
-const SPRITE_H = 29;
+// ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
+TEAMS.forEach((team, i) => {
+  const [light, mid, dark] = team.roof;
+  const id = 'team-shade-' + i;
+  const shade = make('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+  shade.appendChild(make('stop', { offset: '0', 'stop-color': light }));
+  shade.appendChild(make('stop', { offset: '1', 'stop-color': mid }));
+  svg.querySelector('defs').appendChild(shade);
 
-function drawHouse(roof) {
-  const [light, mid, dark] = roof;
-  const grid = Array.from({ length: SPRITE_H }, () => Array(SPRITE_W).fill(null));
-  const put = (x, y, colour) => { if (grid[y] && x >= 0 && x < SPRITE_W) grid[y][x] = colour; };
-  const rect = (x1, y1, x2, y2, colour) => {
-    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) put(x, y, colour);
-  };
-  const OUTLINE = '#17110a';
-
-  // Banner on a pole at the roof's peak
-  rect(16, 0, 16, 7, '#4a3a22');
-  put(16, 0, '#e8c14a');
-  rect(17, 1, 22, 2, mid);
-  rect(17, 3, 20, 3, mid);
-  rect(17, 4, 18, 4, mid);
-  rect(17, 1, 22, 1, light);
-
-  // Chimney (the roof is drawn over its base)
-  rect(22, 4, 25, 12, '#8a8373');
-  rect(22, 4, 25, 5, '#6b6558');
-  for (let y = 4; y <= 12; y++) { put(21, y, OUTLINE); put(26, y, OUTLINE); }
-  rect(21, 3, 26, 3, OUTLINE);
-
-  // Stone walls with brick lines
-  rect(5, 15, 26, 27, '#a39c8b');
-  for (let y = 15; y <= 27; y++) {
-    for (let x = 5; x <= 26; x++) {
-      if ((y - 15) % 3 === 2) put(x, y, '#706a5b');
-      else if ((x + ((y - 15) % 6 < 3 ? 0 : 3)) % 6 === 0) put(x, y, '#7e7868');
-    }
-  }
-  rect(5, 15, 26, 15, '#6b6558'); // shadow under the roof
-  for (let y = 15; y <= 28; y++) { put(4, y, OUTLINE); put(27, y, OUTLINE); }
-  rect(4, 28, 27, 28, OUTLINE);
-
-  // Door, with a gold knob
-  rect(13, 20, 18, 27, OUTLINE);
-  rect(14, 21, 17, 27, '#8a5424');
-  rect(14, 21, 14, 27, '#a8692f');
-  rect(16, 21, 16, 27, '#6f4119');
-  rect(14, 23, 17, 23, '#6f4119');
-  put(17, 25, '#f2c14e');
-  put(13, 20, '#a39c8b'); put(18, 20, '#a39c8b');
-
-  // Lit windows
-  [[8, 18], [21, 18]].forEach(([x, y]) => {
-    rect(x - 1, y - 1, x + 3, y + 3, OUTLINE);
-    rect(x, y, x + 2, y + 2, '#f6cf5c');
-    rect(x + 1, y, x + 1, y + 2, '#7a5a1c');
-    rect(x, y + 1, x + 2, y + 1, '#7a5a1c');
-  });
-
-  // Roof: rows of tiles that widen towards the eaves
-  for (let r = 0; r < 8; r++) {
-    const y = 6 + r;
-    const half = 2 + 2 * r;
-    for (let x = 16 - half; x < 16 + half; x++) {
-      const gap = (x + (r % 2) * 2) % 4 === 0;
-      put(x, y, gap ? dark : (r % 2 ? mid : light));
-    }
-    put(16 - half - 1, y, OUTLINE);
-    put(16 + half, y, OUTLINE);
-  }
-  rect(0, 14, 31, 14, dark); // the eaves
-  put(-1, 14, OUTLINE);
-  rect(0, 15, 3, 15, OUTLINE);
-  rect(28, 15, 31, 15, OUTLINE);
-  rect(1, 13, 1, 13, dark); rect(30, 13, 30, 13, dark);
-  rect(2, 14, 29, 14, dark);
-  rect(0, 14, 0, 14, OUTLINE); rect(31, 14, 31, 14, OUTLINE);
-
-  // Turn the grid into rectangles, joining neighbours of the same colour in a row
-  const g = make('g', { 'shape-rendering': 'crispEdges' });
-  grid.forEach((line, y) => {
-    let x = 0;
-    while (x < SPRITE_W) {
-      const colour = line[x];
-      if (!colour) { x++; continue; }
-      let end = x;
-      while (end < SPRITE_W && line[end] === colour) end++;
-      g.appendChild(make('rect', { x: x * PIXEL, y: y * PIXEL, width: (end - x) * PIXEL, height: PIXEL, fill: colour }));
-      x = end;
-    }
-  });
-  return g;
-}
-
-// A house on each team's spot, with a small wooden sign showing the team name
-const SIGN_W = 112;
-const SIGN_H = 32;
-TEAMS.forEach((team) => {
   const { x, y } = centre(team.col, team.row);
-  const houseW = SPRITE_W * PIXEL;
-  const houseH = SPRITE_H * PIXEL;
-  const house = make('g', { transform: 'translate(' + (x - houseW / 2) + ' ' + (y - houseH / 2 - 12) + ')' });
-  house.appendChild(make('title', {}, team.name));
-  house.appendChild(make('ellipse', { cx: houseW / 2, cy: houseH + 2, rx: houseW * 0.55, ry: 8, fill: 'rgba(0,0,0,.3)' }));
-  house.appendChild(drawHouse(team.roof));
-  const signX = (houseW - SIGN_W) / 2;
-  const signY = houseH - 10;
-  house.appendChild(make('rect', { x: signX, y: signY, width: SIGN_W, height: SIGN_H, rx: 4, fill: '#8a5424', stroke: '#2e1a08', 'stroke-width': 3 }));
-  house.appendChild(make('rect', { x: signX + 4, y: signY + 4, width: SIGN_W - 8, height: 4, fill: '#a8692f' }));
-  house.appendChild(make('text', { class: 'team-name', x: houseW / 2, y: signY + 25 }, team.name));
-  svg.appendChild(house);
+  const home = make('g');
+  home.appendChild(make('title', {}, team.name));
+  home.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
+  home.appendChild(make('polygon', { points: corners(x, y, SIZE - GAP), fill: 'url(#' + id + ')', stroke: dark, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+  home.appendChild(make('text', { class: 'team-name', x, y: y + 8 }, team.name));
+  svg.appendChild(home);
 });
 
 // Fit the drawing to the board and houses, with a little room around the edge
