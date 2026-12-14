@@ -48,13 +48,67 @@ const corners = (x, y, radius) => [0, 1, 2, 3, 4, 5].map((i) => {
   return (x + radius * Math.cos(angle)).toFixed(1) + ',' + (y + radius * Math.sin(angle)).toFixed(1);
 }).join(' ');
 
-for (let row = 0; row < ROWS; row++) {
-  for (let col = 0; col < COLUMNS; col++) {
-    const { x, y } = centre(col, row);
-    svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-    svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+// ---- Give the board an irregular, island-like outline ----
+// Start with the full rectangle, then chip away at the edges. The same seed always gives the same shape.
+// Change SHAPE_SEED to get a different outline.
+const SHAPE_SEED = 7;
+const REMOVE_FRACTION = 0.2; // roughly how much of the rectangle gets carved away
+
+let seed = SHAPE_SEED * 2654435761 % 4294967296;
+const random = () => { // small seeded random number generator
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+const key = (col, row) => col + ',' + row;
+const neighbours = (col, row) => {
+  const shift = col % 2 ? 0 : -1; // odd columns sit lower, so their diagonal neighbours differ
+  return [[col, row - 1], [col, row + 1], [col - 1, row], [col + 1, row], [col - 1, row + shift + 1], [col + 1, row + shift + 1]]
+    .filter(([c, r]) => c >= 0 && c < COLUMNS && r >= 0 && r < ROWS);
+};
+
+const tiles = new Set();
+for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLUMNS; col++) tiles.add(key(col, row));
+const isHome = (col, row) => TEAMS.some((t) => t.col === col && t.row === row);
+
+// Would taking this hexagon away split the board into separate pieces?
+function staysConnected(col, row) {
+  const remaining = [...tiles].filter((k) => k !== key(col, row));
+  const seen = new Set([remaining[0]]);
+  const queue = [remaining[0]];
+  while (queue.length) {
+    const [c, r] = queue.pop().split(',').map(Number);
+    neighbours(c, r).forEach(([nc, nr]) => {
+      const k = key(nc, nr);
+      if (tiles.has(k) && k !== key(col, row) && !seen.has(k)) { seen.add(k); queue.push(k); }
+    });
   }
+  return seen.size === remaining.length;
 }
+
+const target = Math.round(COLUMNS * ROWS * (1 - REMOVE_FRACTION));
+let guard = 0;
+while (tiles.size > target && guard++ < 20000) {
+  const col = Math.floor(random() * COLUMNS);
+  const row = Math.floor(random() * ROWS);
+  if (!tiles.has(key(col, row)) || isHome(col, row)) continue;
+  const open = 6 - neighbours(col, row).filter(([c, r]) => tiles.has(key(c, r))).length; // sides facing empty space
+  if (open === 0 || (open < 2 && random() < 0.85)) continue; // mostly nibble at edges, rarely inland
+  // Never leave a hexagon dangling by one side, so the edge stays chunky rather than spindly
+  const left = (c, r) => neighbours(c, r).filter(([a, b]) => tiles.has(key(a, b)) && key(a, b) !== key(col, row)).length;
+  if (neighbours(col, row).some(([c, r]) => tiles.has(key(c, r)) && left(c, r) < 3)) continue;
+  if (!staysConnected(col, row)) continue;
+  tiles.delete(key(col, row));
+}
+
+tiles.forEach((k) => {
+  const [col, row] = k.split(',').map(Number);
+  const { x, y } = centre(col, row);
+  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
+  svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+});
 
 // ---- Pixel-art house, drawn one square at a time in the style of the game ----
 const PIXEL = 4;
