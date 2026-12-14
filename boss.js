@@ -127,7 +127,6 @@ if (boss) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
   async function removePicture(id) {
-    if (!confirm('Delete this picture for everyone?')) return;
     const response = await fetch('/api/submissions?boss=' + bossId + '&id=' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + password } });
     const data = await response.json();
     if (!response.ok) {
