@@ -1,9 +1,9 @@
 // Board size: a rectangle of flat-topped hexagons, with one team's house in each corner
 const COLUMNS = 19; // keep this odd so the left and right sides match
 const ROWS = 13;
-const SIZE = 48; // distance from a hexagon's centre to its corner, in pixels
-const GAP = 3; // each hexagon is drawn this much smaller, which leaves a small gap between them
-const PADDING = 72; // space around the board for the corner houses
+const SIZE = 24; // distance from a hexagon's centre to its corner, in pixels
+const GAP = 1.5; // each hexagon is drawn this much smaller, which leaves a small gap between them
+const PADDING = 40; // space around the board for the corner houses
 
 const TEAMS = [
   { name: 'Team 1', roof: ['#e0513f', '#b8372a', '#7d2118'], dx: -1, dy: -1 }, // dx/dy: which side of the board the house goes on
@@ -64,7 +64,12 @@ for (let row = 0; row < ROWS; row++) {
   }
 }
 
-// Each team's house goes on the hexagon furthest out towards its corner of the board
+// Each team's house stands on an empty hexagon-sized spot just off the island, towards its corner of the board
+const occupied = new Set(tiles.map((t) => t.col + ',' + t.row));
+const around = (col, row) => {
+  const odd = Math.abs(col % 2); // odd columns sit half a hexagon lower
+  return [[col, row - 1], [col, row + 1], [col - 1, row - 1 + odd], [col - 1, row + odd], [col + 1, row - 1 + odd], [col + 1, row + odd]];
+};
 TEAMS.forEach((team) => {
   let best = null;
   tiles.forEach((t) => {
@@ -72,18 +77,25 @@ TEAMS.forEach((team) => {
     const reach = team.dx * nx + team.dy * ny;
     if (!best || reach > best.reach) best = { reach, col: t.col, row: t.row };
   });
-  team.col = best.col;
-  team.row = best.row;
+  let spot = null;
+  around(best.col, best.row).forEach(([col, row]) => {
+    if (occupied.has(col + ',' + row)) return;
+    const { nx, ny } = offsets(col, row);
+    const reach = team.dx * nx + team.dy * ny;
+    if (!spot || reach > spot.reach) spot = { reach, col, row };
+  });
+  team.col = spot.col;
+  team.row = spot.row;
 });
 
 tiles.forEach(({ col, row }) => {
   const { x, y } = centre(col, row);
-  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
+  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 1.5, SIZE - GAP) }));
   svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
 });
 
 // ---- Pixel-art house, drawn one square at a time in the style of the game ----
-const PIXEL = 4;
+const PIXEL = 1.5; // each sprite pixel is this big, so the house is about as wide as one hexagon
 const SPRITE_W = 32;
 const SPRITE_H = 29;
 
@@ -174,28 +186,33 @@ function drawHouse(roof) {
   return g;
 }
 
-// A house in each team's corner, with a wooden sign showing the team name
+// A house on each team's spot, with a small wooden sign showing the team name
+const SIGN_W = 56;
+const SIGN_H = 16;
 TEAMS.forEach((team) => {
   const { x, y } = centre(team.col, team.row);
-  const house = make('g', { transform: 'translate(' + (x - (SPRITE_W * PIXEL) / 2) + ' ' + (y - 66) + ')' });
+  const houseW = SPRITE_W * PIXEL;
+  const houseH = SPRITE_H * PIXEL;
+  const house = make('g', { transform: 'translate(' + (x - houseW / 2) + ' ' + (y - houseH / 2 - 6) + ')' });
   house.appendChild(make('title', {}, team.name));
-  house.appendChild(make('ellipse', { cx: SPRITE_W * PIXEL / 2, cy: SPRITE_H * PIXEL + 2, rx: 70, ry: 10, fill: 'rgba(0,0,0,.3)' }));
+  house.appendChild(make('ellipse', { cx: houseW / 2, cy: houseH + 1, rx: houseW * 0.55, ry: 4, fill: 'rgba(0,0,0,.3)' }));
   house.appendChild(drawHouse(team.roof));
-  const signX = (SPRITE_W * PIXEL - 112) / 2;
-  const signY = SPRITE_H * PIXEL - 8;
-  house.appendChild(make('rect', { x: signX, y: signY, width: 112, height: 34, rx: 3, fill: '#8a5424', stroke: '#2e1a08', 'stroke-width': 4 }));
-  house.appendChild(make('rect', { x: signX + 4, y: signY + 4, width: 104, height: 4, fill: '#a8692f' }));
-  house.appendChild(make('text', { class: 'team-name', x: SPRITE_W * PIXEL / 2, y: signY + 27 }, team.name));
+  const signX = (houseW - SIGN_W) / 2;
+  const signY = houseH - 5;
+  house.appendChild(make('rect', { x: signX, y: signY, width: SIGN_W, height: SIGN_H, rx: 2, fill: '#8a5424', stroke: '#2e1a08', 'stroke-width': 1.5 }));
+  house.appendChild(make('rect', { x: signX + 2, y: signY + 2, width: SIGN_W - 4, height: 2, fill: '#a8692f' }));
+  house.appendChild(make('text', { class: 'team-name', x: houseW / 2, y: signY + 12.5 }, team.name));
   svg.appendChild(house);
 });
 
 // Fit the drawing to the board and houses, with a little room around the edge
-const xs = tiles.map((t) => centre(t.col, t.row).x);
-const ys = tiles.map((t) => centre(t.col, t.row).y);
-const minX = Math.min(...xs) - SIZE - 80;
-const maxX = Math.max(...xs) + SIZE + 80;
-const minY = Math.min(...ys) - hexHeight / 2 - 80;
-const maxY = Math.max(...ys) + hexHeight / 2 + 80;
+const spots = tiles.concat(TEAMS);
+const xs = spots.map((t) => centre(t.col, t.row).x);
+const ys = spots.map((t) => centre(t.col, t.row).y);
+const minX = Math.min(...xs) - SIZE - 40;
+const maxX = Math.max(...xs) + SIZE + 40;
+const minY = Math.min(...ys) - hexHeight / 2 - 40;
+const maxY = Math.max(...ys) + hexHeight / 2 + 40;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
 svg.setAttribute('width', maxX - minX);
 svg.setAttribute('height', maxY - minY);

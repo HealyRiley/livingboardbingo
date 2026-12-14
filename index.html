@@ -11,12 +11,12 @@
   h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 0 0 8px; }
   .rule { width: 160px; height: 4px; margin: 0 auto 24px; background: #c9a24a; border-top: 1px solid #f0d68a; border-bottom: 1px solid #5b4416; }
   /* The board is big, so it scrolls sideways on small screens */
-  .board { overflow: auto; max-width: 1600px; margin: 0 auto; border: 6px solid #5b4a30; border-radius: 6px; outline: 2px solid #c9a24a; outline-offset: -1px;
+  .board { overflow: auto; width: fit-content; max-width: 100%; margin: 0 auto; border: 6px solid #5b4a30; border-radius: 6px; outline: 2px solid #c9a24a; outline-offset: -1px;
     background: radial-gradient(ellipse at center, #46553b 0%, #2d3827 55%, #1a2216 100%); box-shadow: 0 0 0 2px #17110a, 0 8px 24px rgba(0,0,0,.6); }
   .board svg { display: block; margin: 0 auto; }
-  .hex { fill: url(#hex-shade); stroke: #b3a374; stroke-width: 1.5; stroke-linejoin: round; }
+  .hex { fill: url(#hex-shade); stroke: #b3a374; stroke-width: 1; stroke-linejoin: round; }
   .hex-shadow { fill: rgba(0, 0, 0, .28); }
-  .team-name { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 32px; fill: #fff; stroke: #000; stroke-width: 5px; paint-order: stroke; text-anchor: middle; }
+  .team-name { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 12px; fill: #fff; stroke: #000; stroke-width: 2.5px; paint-order: stroke; text-anchor: middle; }
 </style>
 </head>
 <body>
