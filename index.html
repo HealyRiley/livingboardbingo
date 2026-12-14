@@ -7,13 +7,18 @@
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
-  body { margin: 0; padding: 48px 16px; background: #0f110f; color: #fff; font: 20px/1.4 'RuneScape Plain 12', Arial, sans-serif; text-align: center; }
-  h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; margin: 0 0 12px; }
-  p { margin: 0; color: #ccc; }
+  body { margin: 0; padding: 24px 16px 48px; background: #0f110f; color: #fff; font: 16px 'RuneScape Plain 12', Arial, sans-serif; }
+  h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 0 0 24px; }
+  /* The board is big, so it scrolls sideways on small screens */
+  .board { overflow: auto; max-width: 100%; margin: 0 auto; background: #181b18; border: 1px solid #333833; border-radius: 8px; }
+  .board svg { display: block; margin: 0 auto; }
+  .hex { fill: #c8b88e; stroke: #8c7d55; stroke-width: 3; stroke-linejoin: round; }
+  .team-name { font-family: 'RuneScape Plain 12', Arial, sans-serif; font-size: 32px; fill: #fff; stroke: #000; stroke-width: 5px; paint-order: stroke; text-anchor: middle; }
 </style>
 </head>
 <body>
 <h1>Living Board Bingo</h1>
-<p>The board is on its way. Check back soon!</p>
+<div class="board"><svg id="map" role="img" aria-label="Hexagonal board with a team base in each corner"></svg></div>
+<script src="script.js"></script>
 </body>
 </html>
