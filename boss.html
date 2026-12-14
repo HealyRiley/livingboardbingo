@@ -8,17 +8,33 @@
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
   body { margin: 0; padding: 24px 16px 40px; background: #111111; color: #fff; font: 20px 'RuneScape Plain 12', Arial, sans-serif; }
   .wrap { max-width: 900px; margin: 0 auto; }
+  h2 { font-weight: normal; font-size: 36px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 32px 0 12px; }
   .back { display: inline-block; padding: 6px 14px; background: #6b6b6b; border: 2px solid #3a3a3a; color: #fff; text-decoration: none; }
   .back:hover { background: #7d7d7d; }
   h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 16px 0 8px; }
   .rule { width: 160px; height: 4px; margin: 0 auto 12px; background: #c9a24a; border-top: 1px solid #f0d68a; border-bottom: 1px solid #5b4416; }
   .note { text-align: center; color: #c8c8c8; margin: 0 0 24px; }
-  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  /* Unique items run down in columns of three */
+  .items { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; grid-auto-columns: 200px; gap: 12px; justify-content: center; }
   .item { background: #2b2b2b; border: 2px solid #5b4a30; border-radius: 4px; padding: 14px 10px; text-align: center; }
   .item .pic { height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
   .item img { max-width: 48px; max-height: 48px; image-rendering: pixelated; }
   .item .name { color: #fff; }
   .missing { text-align: center; }
+  .drop { background: #2b2b2b; border: 3px dashed #8f8f8f; border-radius: 6px; padding: 16px; min-height: 220px; transition: background .15s, border-color .15s; }
+  .drop.over { background: #3b3b3b; border-color: #ffff00; }
+  .drop .hint { text-align: center; color: #c8c8c8; margin: 0 0 14px; cursor: pointer; }
+  .drop .hint u { color: #fff; }
+  .status { text-align: center; min-height: 24px; margin: 0 0 8px; color: #ffff00; }
+  .status.error { color: #ff6b6b; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .shots a { display: block; background: #111; border: 2px solid #5b4a30; border-radius: 4px; overflow: hidden; line-height: 0; }
+  .shots a:hover { border-color: #ffff00; }
+  .shots img { width: 100%; height: 150px; object-fit: cover; display: block; }
+  .none { text-align: center; color: #8f8f8f; }
+  .viewer { position: fixed; inset: 0; background: rgba(0, 0, 0, .88); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; cursor: zoom-out; }
+  .viewer[hidden] { display: none; }
+  .viewer img { max-width: 100%; max-height: 100%; }
 </style>
 </head>
 <body>
@@ -26,10 +42,19 @@
   <a class="back" href="index.html">Back to board</a>
   <h1 id="title">Submissions</h1>
   <div class="rule"></div>
-  <p class="note">Unique items. Drop submissions will be added here once Discord login is set up.</p>
+  <p class="note">Unique item drops. Add a screenshot of your drop in the Submissions box below.</p>
   <div class="items" id="items"></div>
+  <h2>Submissions</h2>
+  <div class="drop" id="drop">
+    <p class="hint" id="hint">Drag and drop pictures here, paste one with Ctrl+V, or <u>click to choose files</u>.</p>
+    <p class="status" id="status" role="status"></p>
+    <div class="shots" id="shots"></div>
+    <p class="none" id="none" hidden>No submissions yet.</p>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
   <p class="missing" id="missing" hidden>That boss was not found.</p>
 </div>
+<div class="viewer" id="viewer" hidden><img id="big" alt=""></div>
 <script src="boss-data.js"></script>
 <script src="boss.js"></script>
 </body>

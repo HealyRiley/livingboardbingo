@@ -24,3 +24,115 @@ if (!boss) {
     list.appendChild(card);
   });
 }
+
+// ---- Submissions: pictures that everyone can see ----
+if (boss) {
+  const bossId = new URLSearchParams(location.search).get('boss');
+  const drop = document.getElementById('drop');
+  const status = document.getElementById('status');
+  const shots = document.getElementById('shots');
+  const none = document.getElementById('none');
+  const fileInput = document.getElementById('file');
+  const viewer = document.getElementById('viewer');
+  const big = document.getElementById('big');
+  let shown = '';
+
+  let fade;
+  const say = (text, isError) => {
+    status.textContent = text;
+    status.className = 'status' + (isError ? ' error' : '');
+    clearTimeout(fade);
+    if (!text.startsWith('Uploading')) fade = setTimeout(() => { status.textContent = ''; }, 6000);
+  };
+
+  async function load() {
+    try {
+      const response = await fetch('/api/submissions?boss=' + bossId + '&t=' + Date.now());
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      const ids = data.submissions.map((s) => s.id).join();
+      none.hidden = data.submissions.length > 0;
+      if (ids === shown) return; // nothing new, so leave the pictures alone
+      shown = ids;
+      shots.textContent = '';
+      data.submissions.forEach((s) => {
+        const link = document.createElement('a');
+        link.href = '/api/submission-image?id=' + s.id;
+        link.title = new Date(s.time).toLocaleString();
+        const img = document.createElement('img');
+        img.src = link.href;
+        img.alt = 'Submitted screenshot';
+        img.loading = 'lazy';
+        link.appendChild(img);
+        link.addEventListener('click', (e) => { e.preventDefault(); big.src = link.href; viewer.hidden = false; });
+        shots.appendChild(link);
+      });
+    } catch (error) {
+      say('Could not load submissions: ' + error.message, true);
+    }
+  }
+
+  // Shrinks a picture so it is quick to send and fits in the database
+  async function shrink(file) {
+    const bitmap = await createImageBitmap(file);
+    let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    let quality = 0.85;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL('image/jpeg', quality);
+      if (url.length < 780000) return url;
+      quality = Math.max(0.5, quality - 0.1);
+      scale *= 0.85;
+    }
+    throw new Error('That picture is too big.');
+  }
+
+  async function upload(files) {
+    const pictures = files.filter((f) => f.type.startsWith('image/'));
+    if (!pictures.length) return say('Only picture files can be added.', true);
+    let done = 0;
+    for (const file of pictures) {
+      say('Uploading ' + (done + 1) + ' of ' + pictures.length + '...');
+      try {
+        const image = await shrink(file);
+        const response = await fetch('/api/submissions?boss=' + bossId, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        done++;
+      } catch (error) {
+        say('Could not upload: ' + error.message, true);
+        await load();
+        return;
+      }
+    }
+    say(done === 1 ? 'Picture added.' : done + ' pictures added.');
+    await load();
+  }
+
+  ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((type) => drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => upload([...e.dataTransfer.files]));
+  document.getElementById('hint').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { upload([...fileInput.files]); fileInput.value = ''; });
+  document.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData ? e.clipboardData.files : [])];
+    if (files.length) { e.preventDefault(); upload(files); }
+  });
+  // Stop a picture dropped just outside the box from replacing the page
+  ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
+  viewer.addEventListener('click', () => { viewer.hidden = true; big.removeAttribute('src'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') viewer.click(); });
+
+  load();
+  setInterval(load, 15000); // pick up pictures that other people add
+}
