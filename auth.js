@@ -47,6 +47,9 @@ window.whoAmI = (async () => {
   }
 
   // ---- Website admin (password) ----
+  const divider = document.createElement('span');
+  divider.className = 'account-divider'; // keeps the Discord buttons and the admin buttons apart
+  box.appendChild(divider);
   if (me.isAdmin) {
     const out = button('Log out of admin');
     out.addEventListener('click', async () => {
