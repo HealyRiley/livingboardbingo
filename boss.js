@@ -271,7 +271,7 @@ if (boss) {
         hint.append(link, ' to post a screenshot.');
       }
     }
-    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or View on a blurred picture to approve or deny it. Right click any picture to delete it.');
+    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or a blurred picture to approve or deny it. Right click any picture to delete it.');
     load(true);
     loadClaims(true);
   });

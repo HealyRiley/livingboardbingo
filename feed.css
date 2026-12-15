@@ -31,7 +31,7 @@
 .shot.pending .blurred img { width: 100%; height: 100%; object-fit: cover; filter: blur(14px) brightness(.7); transform: scale(1.3); }
 .pending-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px;
   color: #fff; font: inherit; font-size: 20px; text-shadow: 1px 1px 0 #000; background: none; border: 0; }
-button.pending-text { cursor: pointer; font-size: 26px; }
+button.pending-text { cursor: pointer; font-size: 20px; }
 button.pending-text:hover { color: #ffff00; }
 .entry { min-width: 0; }
 .stamp { margin-top: 2px; font-size: 16px; color: #a8a8a8; }

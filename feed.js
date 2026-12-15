@@ -153,7 +153,7 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
     if (me.canReview) {
       const view = document.createElement('button');
       view.className = 'pending-text view';
-      view.textContent = 'View';
+      view.textContent = 'Awaiting moderator approval'; // organisers can click it to approve or deny
       view.addEventListener('click', () => openViewer(s, true));
       box.appendChild(view);
       addMenu(box, s);
