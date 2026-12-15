@@ -8,8 +8,9 @@
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
-  body { margin: 0; padding: 24px 16px 28px; background: #111111; color: #fff; font: 16px 'RuneScape Plain 12', Arial, sans-serif; }
-  h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 0 0 20px; }
+  body { margin: 0; padding: 0 16px 28px; background: #111111; color: #fff; font: 16px 'RuneScape Plain 12', Arial, sans-serif; }
+  /* The title sits exactly halfway between the top of the page and the board: the same space above and below it */
+  h1 { font-weight: normal; font-size: 72px; line-height: 1; color: #ffff00; text-shadow: 3px 3px 0 #000; text-align: center; margin: 0; padding: 27px 0 37px; }
   /* The board is big, so it scrolls sideways on small screens */
   .board { overflow: auto; width: fit-content; max-width: 100%; margin: 0 auto; border: 6px solid #5b4a30; border-radius: 6px; outline: 2px solid #c9a24a; outline-offset: -1px;
     background: #2b2b2b; box-shadow: 0 0 0 2px #17110a, 0 8px 24px rgba(0,0,0,.6); }
@@ -37,7 +38,8 @@
   .account-button:hover { background: #7d7d7d; }
   .account-button.discord { background: #5865f2; border-color: #3b45a8; }
   .account-button.discord:hover { background: #6d78f5; }
-  .top { display: flex; justify-content: flex-end; min-height: 36px; margin-bottom: 4px; }
+  .top { position: absolute; top: 12px; right: 16px; left: 16px; display: flex; justify-content: flex-end; z-index: 5; }
+  @media (max-width: 900px) { .top { position: static; min-height: 36px; margin: 12px 0 4px; } h1 { font-size: 48px; padding: 16px 0; } }
   /* Every submission, from all the boss pages (players post on the boss pages, not here) */
   .all-subs { max-width: 1500px; margin: 28px auto 0; background: #2b2b2b; border: 2px solid #5b4a30; border-radius: 6px; padding: 16px; }
   .all-subs h2 { font-weight: normal; font-size: 40px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 0 0 8px; }
