@@ -29,7 +29,9 @@ window.whoAmI = (async () => {
     name.className = 'account-name';
     name.textContent = me.name + (me.isMod ? ' (moderator)' : '');
     box.appendChild(name);
-    const out = button('Log out');
+    const out = button('', 'discord');
+    out.innerHTML = DISCORD_LOGO;
+    out.append('Logout of Discord');
     out.addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
       location.reload();
