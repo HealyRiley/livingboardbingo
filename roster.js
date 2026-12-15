@@ -18,34 +18,109 @@
     heading.style.color = c.colour;
     const list = document.createElement('ul');
     lists[c.id] = list;
-    column.append(heading, list);
+    // Organisers can type in a name for someone who isn't using Discord
+    const add = document.createElement('form');
+    add.className = 'add-name';
+    add.hidden = true;
+    const input = document.createElement('input');
+    input.placeholder = 'Add a name';
+    input.maxLength = 32;
+    const go = document.createElement('button');
+    go.textContent = 'Add';
+    add.append(input, go);
+    add.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      if (await change('POST', '', { team: c.id, name: input.value })) input.value = '';
+    });
+    column.append(heading, list, add);
+    // Organisers can drag a name onto another team
+    column.addEventListener('dragover', (e) => {
+      if (!me.canManageTeams || !dragging) return;
+      e.preventDefault();
+      column.classList.add('drop-here');
+    });
+    column.addEventListener('dragleave', (e) => { if (!column.contains(e.relatedTarget)) column.classList.remove('drop-here'); });
+    column.addEventListener('drop', (e) => {
+      column.classList.remove('drop-here');
+      if (!me.canManageTeams || !dragging) return;
+      e.preventDefault();
+      const person = dragging;
+      dragging = null;
+      if (person.team !== c.id) change('PATCH', '', { user: person.id, team: c.id });
+    });
     area.appendChild(column);
   });
+  let dragging = null;
+  const note = document.createElement('p');
+  note.className = 'team-note';
+  area.after(note);
+  let noteTimer;
+  const tell = (text) => { note.textContent = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { note.textContent = ''; }, 6000); };
+
+  // Sends a change to the server and refreshes the lists; returns true if it worked
+  async function change(method, query, body) {
+    try {
+      const response = await fetch('/api/team' + query, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { tell(data.error || 'Something went wrong.'); return false; }
+      return true;
+    } finally {
+      shown = '';
+      load(true);
+    }
+  }
 
   async function load(fresh) {
     try {
       const response = await fetch('/api/team' + (fresh ? '?t=' + Date.now() : ''));
       const data = await response.json();
       if (!response.ok) return;
-      const key = JSON.stringify(data.teams) + me.isAdmin;
+      const key = JSON.stringify(data.teams) + me.canManageTeams;
       if (key === shown) return;
       shown = key;
+      document.querySelectorAll('.add-name').forEach((f) => { f.hidden = !me.canManageTeams; });
       COLUMNS.forEach((c) => {
         const list = lists[c.id];
         list.textContent = '';
         (data.teams[c.id] || []).forEach((person) => {
           const row = document.createElement('li');
-          const pic = document.createElement('img');
-          pic.src = person.avatar || DEFAULT_AVATAR;
-          pic.alt = '';
+          person.team = c.id;
+          let pic;
+          if (person.manual) { // typed in by an organiser, no Discord picture
+            pic = document.createElement('span');
+            pic.className = 'no-pic';
+            pic.title = 'Added by name (not on Discord)';
+          } else {
+            pic = document.createElement('img');
+            pic.src = person.avatar || DEFAULT_AVATAR;
+            pic.alt = '';
+          }
           const name = document.createElement('span');
           name.textContent = person.name;
           row.append(pic, name);
+          if (me.canManageTeams) {
+            row.draggable = true;
+            row.classList.add('movable');
+            row.addEventListener('dragstart', (e) => { dragging = person; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', person.name); });
+            row.addEventListener('dragend', () => { dragging = null; });
+          }
           row.addEventListener('contextmenu', (e) => {
-            if (!me.isAdmin) return; // only the admin can take someone off a list
+            if (!me.canManageTeams) return; // only organisers get the menu
             e.preventDefault();
             showMenu(e.clientX, e.clientY, person);
           });
+          let hold; // press and hold on a phone
+          row.addEventListener('touchstart', (e) => {
+            if (!me.canManageTeams) return;
+            const t = e.touches[0];
+            hold = setTimeout(() => showMenu(t.clientX, t.clientY, person), 600);
+          }, { passive: true });
+          ['touchmove', 'touchend', 'touchcancel'].forEach((type) => row.addEventListener(type, () => clearTimeout(hold), { passive: true }));
           list.appendChild(row);
         });
         if (!list.children.length) {
@@ -58,7 +133,7 @@
     } catch (e) { /* try again next time */ }
   }
 
-  // ---- Admin right-click: remove someone so they can choose again ----
+  // ---- Organiser right-click: remove someone, or move them (handy on phones, where dragging doesn't work) ----
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.hidden = true;
@@ -69,11 +144,10 @@
     title.className = 'menu-title';
     title.textContent = person.name;
     menu.appendChild(title);
-    [['Remove from team', async () => {
-      await fetch('/api/team?user=' + person.id, { method: 'DELETE' });
-      shown = '';
-      load(true);
-    }], ['Cancel', () => {}]].forEach(([label, action]) => {
+    const options = [['Remove name', () => change('DELETE', '?user=' + encodeURIComponent(person.id))]];
+    COLUMNS.filter((c) => c.id !== person.team).forEach((c) => options.push(['Move to ' + c.name, () => change('PATCH', '', { user: person.id, team: c.id })]));
+    options.push(['Cancel', () => {}]);
+    options.forEach(([label, action]) => {
       const row = document.createElement('button');
       row.className = 'menu-row';
       row.textContent = label;

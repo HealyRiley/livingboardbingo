@@ -15,6 +15,7 @@ module.exports = async function handler(req, res) {
     }
     me.isAdmin = isAdmin;
     me.canReview = isAdmin || me.isMod;
+    me.canManageTeams = isAdmin || me.isMod || me.team === 'coord'; // event coordinators, moderators, the admin
     return res.status(200).json(me);
   } catch (error) {
     return res.status(200).json({ loggedIn: false, isAdmin: false, canReview: false, error: error.message });

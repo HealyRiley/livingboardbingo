@@ -1,13 +1,17 @@
 // Who is on which team.
-//   GET    /api/team                -> { teams: { '1': [...], '2': [...], '3': [...], '4': [...], coord: [...] } }
-//   POST   /api/team { team, password? } -> join a team (once). 'coord' needs the COORDINATOR_KEY password.
-//   DELETE /api/team?user=<id>      -> take someone off the lists (admin only), so they can choose again
+//   GET    /api/team                          -> { teams: { '1': [...], '2': [...], '3': [...], '4': [...], coord: [...] } }
+//   POST   /api/team { team, password? }      -> join a team yourself (once). 'coord' needs the COORDINATOR_KEY password.
+//   POST   /api/team { team, name }           -> organisers: add someone by name (no Discord, so they can't post)
+//   PATCH  /api/team { user, team }           -> organisers: move someone to another team
+//   DELETE /api/team?user=<id>                -> organisers: take someone off the lists
+// Organisers are the website admin, Discord moderators and Event Coordinators.
+const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { checkPassword } = require('./_admin');
 const { getSession, isAdminSession } = require('./_session');
 
 const TEAMS = ['1', '2', '3', '4', 'coord'];
-const ROSTER = 'lbb:roster'; // Discord user id -> { name, avatar, team, time }
+const ROSTER = 'lbb:roster'; // user id -> { name, avatar, team, time, manual? }
 
 async function readRoster() {
   const flat = (await redis('HGETALL', ROSTER)) || [];
@@ -16,33 +20,65 @@ async function readRoster() {
   return people;
 }
 
+async function isOrganiser(req, session) {
+  if (await isAdminSession(req)) return true;
+  if (!session) return false;
+  if (session.isMod) return true;
+  const entry = await redis('HGET', ROSTER, session.userId);
+  return Boolean(entry && JSON.parse(entry).team === 'coord');
+}
+
+const validUser = (user) => /^[\w-]{1,40}$/.test(user);
+
 module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const teams = Object.fromEntries(TEAMS.map((t) => [t, []]));
       (await readRoster())
         .sort((a, b) => a.time - b.time)
-        .forEach((p) => { if (teams[p.team]) teams[p.team].push({ id: p.userId, name: p.name, avatar: p.avatar }); });
+        .forEach((p) => { if (teams[p.team]) teams[p.team].push({ id: p.userId, name: p.name, avatar: p.avatar, manual: Boolean(p.manual) }); });
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
       return res.status(200).json({ teams });
     }
 
-    if (req.method === 'DELETE') {
-      if (!(await isAdminSession(req))) return res.status(403).json({ error: 'Only the admin can do that.' });
-      const user = String((req.query && req.query.user) || '');
-      if (!/^[\w-]{1,40}$/.test(user)) return res.status(400).json({ error: 'Bad user.' });
-      await redis('HDEL', ROSTER, user);
-      return res.status(200).json({ ok: true });
+    const session = await getSession(req).catch(() => null);
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    const team = String(body.team || '');
+
+    if (req.method === 'DELETE' || req.method === 'PATCH' || (req.method === 'POST' && body.name !== undefined)) {
+      if (!(await isOrganiser(req, session))) return res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that.' });
+
+      if (req.method === 'DELETE') {
+        const user = String((req.query && req.query.user) || '');
+        if (!validUser(user)) return res.status(400).json({ error: 'Bad user.' });
+        await redis('HDEL', ROSTER, user);
+        return res.status(200).json({ ok: true });
+      }
+
+      if (!TEAMS.includes(team)) return res.status(400).json({ error: 'Pick a team.' });
+
+      if (req.method === 'PATCH') {
+        const user = String(body.user || '');
+        if (!validUser(user)) return res.status(400).json({ error: 'Bad user.' });
+        const stored = await redis('HGET', ROSTER, user);
+        if (!stored) return res.status(404).json({ error: 'That person is no longer on the lists.' });
+        await redis('HSET', ROSTER, user, JSON.stringify({ ...JSON.parse(stored), team }));
+        return res.status(200).json({ ok: true });
+      }
+
+      const name = String(body.name).replace(/\s+/g, ' ').trim().slice(0, 32);
+      if (!name) return res.status(400).json({ error: 'Type a name first.' });
+      const id = 'm-' + crypto.randomBytes(6).toString('hex'); // "m-" marks a name typed in, with no Discord account
+      await redis('HSET', ROSTER, id, JSON.stringify({ name, avatar: null, team, time: Date.now(), manual: true }));
+      return res.status(200).json({ ok: true, id });
     }
 
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET, POST or DELETE.' });
-    const session = await getSession(req);
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET, POST, PATCH or DELETE.' });
+    // Joining a team yourself
     if (!session) return res.status(401).json({ error: 'Please log in with Discord first.' });
     if (!session.isMember) return res.status(403).json({ error: 'Only members of the clan Discord server can join a team.' });
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const team = String(body.team || '');
     if (!TEAMS.includes(team)) return res.status(400).json({ error: 'Pick a team.' });
-    if (await redis('HEXISTS', ROSTER, session.userId)) return res.status(409).json({ error: 'You have already chosen a team. Ask the admin if it needs changing.' });
+    if (await redis('HEXISTS', ROSTER, session.userId)) return res.status(409).json({ error: 'You have already chosen a team. Ask an event coordinator if it needs changing.' });
     if (team === 'coord' && !(await checkPassword(String(body.password || ''), req, res, 'COORDINATOR_KEY'))) return;
     const entry = { name: session.name, avatar: session.avatar, team, time: Date.now() };
     // HSETNX only adds it if they aren't already listed, so two clicks at once can't put them on two teams
