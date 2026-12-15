@@ -301,7 +301,147 @@ if (boss) {
   // Stop a picture dropped just outside the box from replacing the page
   ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
 
-  // ---- Start ----
+  // ---- Marking unique items for your team ----
+  // A player clicks an item: it gets their team's colour, lightly blurred, "Awaiting moderator approval".
+  // Clicking again takes it away, until an organiser approves it. Organisers click to approve or deny.
+  const itemCards = [...document.querySelectorAll('#items .item')];
+  const PLAY_TEAMS = ['1', '2', '3', '4'];
+  let claims = [];
+  let claimsKey = '';
+
+  const itemsApi = (method, body) => fetch('/api/items?boss=' + bossId + (method === 'GET' && body ? '&t=' + Date.now() : ''), {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: method === 'GET' ? undefined : JSON.stringify(body),
+  }).then(async (response) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  });
+
+  async function loadClaims(fresh) {
+    try {
+      const data = await itemsApi('GET', fresh);
+      const key = JSON.stringify(data.claims);
+      if (key === claimsKey) return;
+      claimsKey = key;
+      claims = data.claims;
+      drawClaims();
+      if (!itemReview.hidden) openItem(reviewItem); // keep an open pop-up up to date
+    } catch (e) { /* try again next time */ }
+  }
+
+  function drawClaims() {
+    itemCards.forEach((card, item) => {
+      card.querySelectorAll('.claims, .claim-text').forEach((el) => el.remove());
+      const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
+      card.classList.toggle('claimed', mine.length > 0);
+      if (!mine.length) return;
+      const bands = document.createElement('div');
+      bands.className = 'claims';
+      mine.forEach((c) => {
+        const band = document.createElement('div');
+        band.className = 'band ' + c.status;
+        band.style.background = TEAM_COLOURS[c.team];
+        band.title = 'Team ' + c.team + (c.status === 'approved' ? ' (approved)' : ' (awaiting approval)');
+        bands.appendChild(band);
+      });
+      card.appendChild(bands);
+      if (mine.some((c) => c.status !== 'approved')) {
+        const text = document.createElement('div');
+        text.className = 'claim-text';
+        text.textContent = 'Awaiting moderator approval';
+        card.appendChild(text);
+      }
+    });
+  }
+
+  async function markItem(item) {
+    try {
+      const data = await itemsApi('POST', { item });
+      say(data.marked ? 'Marked for Team ' + me.team + '. A moderator will check it.' : 'Mark removed.');
+    } catch (error) {
+      say(error.message, true);
+    }
+    claimsKey = '';
+    loadClaims(true);
+  }
+
+  itemCards.forEach((card, item) => {
+    card.addEventListener('click', () => {
+      if (me.canReview) return openItem(item);
+      if (PLAY_TEAMS.includes(me.team)) return markItem(item);
+      say(me.loggedIn ? 'Join Team 1, 2, 3 or 4 on the main page to mark items.' : 'Log in with Discord to mark items for your team.', true);
+    });
+  });
+
+  // The organisers' pop-up for one item
+  const itemReview = document.getElementById('itemReview');
+  let reviewItem = null;
+  function openItem(item) {
+    reviewItem = item;
+    const box = itemReview.querySelector('.item-review-box');
+    box.textContent = '';
+    const [name, image] = boss.items[item];
+    const pic = document.createElement('img');
+    pic.src = WIKI + image;
+    pic.alt = '';
+    pic.addEventListener('error', () => pic.remove());
+    const title = document.createElement('h3');
+    title.textContent = name;
+    box.append(pic, title);
+    const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
+    if (!mine.length) {
+      const none = document.createElement('p');
+      none.textContent = 'No team has marked this item yet.';
+      box.appendChild(none);
+    }
+    mine.forEach((c) => {
+      const row = document.createElement('div');
+      row.className = 'claim-row';
+      const label = document.createElement('span');
+      label.style.color = TEAM_COLOURS[c.team];
+      label.textContent = 'Team ' + c.team + (c.by ? ' (' + c.by + ')' : '') + (c.status === 'approved' ? ' - approved' : '');
+      row.appendChild(label);
+      const act = (text, className, action) => {
+        const b = document.createElement('button');
+        b.className = className;
+        b.textContent = text;
+        b.addEventListener('click', async () => {
+          try {
+            await itemsApi('PATCH', { item, team: c.team, action });
+            say(action === 'approve' ? 'Approved for Team ' + c.team + '.' : 'Mark removed for Team ' + c.team + '.');
+          } catch (error) {
+            say(error.message, true);
+          }
+          claimsKey = '';
+          await loadClaims(true);
+        });
+        row.appendChild(b);
+      };
+      if (c.status === 'approved') act('Remove', 'deny', 'remove');
+      else { act('Approve', 'approve', 'approve'); act('Deny', 'deny', 'deny'); }
+      box.appendChild(row);
+    });
+    // An organiser who also plays on a team can mark it for their own team from here
+    if (PLAY_TEAMS.includes(me.team) && !mine.some((c) => c.team === me.team)) {
+      const own = document.createElement('button');
+      own.className = 'own-mark';
+      own.textContent = 'Mark for my team (Team ' + me.team + ')';
+      own.addEventListener('click', async () => { await markItem(item); openItem(item); });
+      box.appendChild(own);
+    }
+    const close = document.createElement('button');
+    close.className = 'close-review';
+    close.textContent = 'Close';
+    close.addEventListener('click', closeItem);
+    box.appendChild(close);
+    itemReview.hidden = false;
+  }
+  function closeItem() { itemReview.hidden = true; reviewItem = null; }
+  itemReview.addEventListener('click', (e) => { if (e.target === itemReview) closeItem(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeItem(); });
+
   window.whoAmI.then((who) => {
     me = who;
     if (!canPost()) {
@@ -316,11 +456,12 @@ if (boss) {
         hint.append(link, ' to post a screenshot.');
       }
     }
-    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click View on a blurred picture to approve or deny it. Right click any picture to delete it.');
+    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or View on a blurred picture to approve or deny it. Right click any picture to delete it.');
     shown = '';
     load(true);
+    loadClaims(true);
   });
   // Pick up pictures that other people add, but only while this page is on screen
-  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  setInterval(() => { if (!document.hidden) { load(); loadClaims(); } }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }

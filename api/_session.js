@@ -75,10 +75,14 @@ async function endAdminSession(req, res) {
 }
 
 // Moderator or admin? Used to decide who may approve, deny and delete
+// Organisers: the website admin, Discord moderators, and Event Coordinators
 async function canReview(req) {
   if (await isAdminSession(req)) return true;
   const session = await getSession(req).catch(() => null);
-  return Boolean(session && session.isMod);
+  if (!session) return false;
+  if (session.isMod) return true;
+  const entry = await redis('HGET', 'lbb:roster', session.userId);
+  return Boolean(entry && JSON.parse(entry).team === 'coord');
 }
 
 module.exports = { readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };

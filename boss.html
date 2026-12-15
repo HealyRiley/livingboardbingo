@@ -33,6 +33,25 @@
   .item .pic { height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
   .item img { max-width: 48px; max-height: 48px; image-rendering: pixelated; }
   .item .name { color: #fff; }
+  /* Items marked by teams: the team's colour on top, lightly blurred until approved */
+  .item { position: relative; overflow: hidden; cursor: pointer; user-select: none; }
+  .item:hover { border-color: #ffff00; }
+  .claims { position: absolute; inset: 0; display: flex; pointer-events: none; }
+  .claims .band { flex: 1; opacity: .78; }
+  .claims .band.pending { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .claim-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px;
+    color: #fff; font-size: 20px; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .item-review { position: fixed; inset: 0; z-index: 12; background: rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .item-review[hidden] { display: none; }
+  .item-review-box { background: #2b2b2b; border: 6px solid #5b4a30; outline: 2px solid #c9a24a; outline-offset: -1px; border-radius: 6px; padding: 20px; width: 100%; max-width: 460px; text-align: center; }
+  .item-review-box img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+  .item-review-box h3 { font-weight: normal; font-size: 30px; color: #ffff00; text-shadow: 2px 2px 0 #000; margin: 6px 0 14px; }
+  .item-review-box p { color: #c8c8c8; }
+  .claim-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 8px 0; border-top: 1px solid #3b3b3b; font-size: 20px; flex-wrap: wrap; }
+  .claim-row span { flex: 1; text-align: left; min-width: 140px; }
+  .claim-row button, .own-mark, .close-review { font: inherit; font-size: 20px; color: #fff; padding: 6px 16px; border: 2px solid #000; cursor: pointer; }
+  .own-mark { display: block; width: 100%; margin-top: 12px; background: #6b6b6b; }
+  .close-review { margin-top: 14px; background: #3b3b3b; border-color: #5b4a30; }
   .missing { text-align: center; }
   .drop { background: #2b2b2b; border: 3px dashed #8f8f8f; border-radius: 6px; padding: 16px; min-height: 220px; transition: background .15s, border-color .15s; }
   .drop.over { background: #3b3b3b; border-color: #ffff00; }
@@ -105,6 +124,7 @@
   </div>
   <p class="missing" id="missing" hidden>That boss was not found.</p>
 </div>
+<div class="item-review" id="itemReview" hidden><div class="item-review-box"></div></div>
 <div class="viewer" id="viewer" hidden>
   <img id="big" alt="">
   <div class="review" id="review" hidden>
