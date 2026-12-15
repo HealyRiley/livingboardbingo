@@ -25,7 +25,7 @@ async function checkPassword(given, req, res, setting = 'ADMIN_KEY') {
 
 async function canModerate(req, res) {
   if (await canReview(req)) return true;
-  res.status(403).json({ error: 'Only moderators can do that. Try logging in again.' });
+  res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that. Try logging in again.' });
   return false;
 }
 

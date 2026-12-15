@@ -2,8 +2,8 @@
 //   GET    /api/submissions?boss=zulrah            -> the list, newest first: [{ id, time, status, by, team, avatar, boss }]
 //   GET    /api/submissions?all=1                  -> every boss's submissions together (main page)
 //   POST   /api/submissions?boss=zulrah            -> add a picture { image, thumb } (Discord clan member or admin)
-//   PATCH  /api/submissions?boss=zulrah&id=<id>    -> { action: 'approve' } (moderator or admin)
-//   DELETE /api/submissions?boss=zulrah&id=<id>    -> deny / delete (moderator or admin)
+//   PATCH  /api/submissions?boss=zulrah&id=<id>    -> { action: 'approve' } (moderator, event coordinator or admin)
+//   DELETE /api/submissions?boss=zulrah&id=<id>    -> deny / delete (moderator, event coordinator or admin)
 // Pictures from ordinary members wait as 'pending' until a moderator approves them. Until then only
 // moderators can see the real picture; everyone else gets a tiny blurred preview.
 const crypto = require('crypto');
@@ -107,7 +107,8 @@ module.exports = async function handler(req, res) {
 
     const newId = crypto.randomBytes(8).toString('hex');
     const rosterEntry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
-    const trusted = isAdmin || session.isMod; // moderators' and the admin's own pictures don't need approval
+    const rosterTeam = rosterEntry ? JSON.parse(rosterEntry).team : null;
+    const trusted = isAdmin || session.isMod || rosterTeam === 'coord'; // organisers' own pictures don't need approval
     const details = {
       id: newId,
       time: Date.now(),
@@ -115,7 +116,7 @@ module.exports = async function handler(req, res) {
       by: session ? session.name : 'Admin',
       userId: session ? session.userId : null,
       avatar: session ? session.avatar : null,
-      team: rosterEntry ? JSON.parse(rosterEntry).team : null, // '1'-'4', 'coord', or null if they haven't chosen
+      team: rosterTeam, // '1'-'4', 'coord', or null if they haven't chosen
     };
     await redis('SET', 'lbb:img:' + newId, image);
     await redis('SET', 'lbb:thumb:' + newId, thumb);
