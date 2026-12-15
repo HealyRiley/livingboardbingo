@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
       const list = await readList(listKey, MAX_LISTED);
       // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      return res.status(200).json({ submissions: list.map(({ id: pid, time, status, by }) => ({ id: pid, time, status, by: by || null })) });
+      return res.status(200).json({ submissions: list.map(({ id: pid, time, status, by, team, avatar }) => ({ id: pid, time, status, by: by || null, team: team || null, avatar: avatar || null })) });
     }
 
     if (req.method === 'PATCH' || req.method === 'DELETE') {
@@ -95,6 +95,7 @@ module.exports = async function handler(req, res) {
     if (!image || !thumb) return res.status(400).json({ error: 'That is not a picture I can use (or it is too big).' });
 
     const newId = crypto.randomBytes(8).toString('hex');
+    const rosterEntry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
     const trusted = isAdmin || session.isMod; // moderators' and the admin's own pictures don't need approval
     const details = {
       id: newId,
@@ -102,6 +103,8 @@ module.exports = async function handler(req, res) {
       status: trusted ? 'approved' : 'pending',
       by: session ? session.name : 'Admin',
       userId: session ? session.userId : null,
+      avatar: session ? session.avatar : null,
+      team: rosterEntry ? JSON.parse(rosterEntry).team : null, // '1'-'4', 'coord', or null if they haven't chosen
     };
     await redis('SET', 'lbb:img:' + newId, image);
     await redis('SET', 'lbb:thumb:' + newId, thumb);

@@ -115,6 +115,33 @@ if (boss) {
     }
   }
 
+  // Team colours, as on the board
+  const TEAM_COLOURS = { 1: '#e0513f', 2: '#4f8fe6', 3: '#4fb868', 4: '#a864cc', coord: '#c8c8c8' };
+  const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+  // A picture with "Submitted by <name> in Team <n>" underneath, in the team's colour
+  function withCaption(box, s) {
+    const colour = TEAM_COLOURS[s.team] || '#8f8f8f';
+    box.style.setProperty('--team', colour);
+    if (s.team) box.classList.add('has-team');
+    const entry = document.createElement('div');
+    entry.className = 'entry';
+    const by = document.createElement('div');
+    by.className = 'by';
+    by.style.color = colour;
+    if (s.by) {
+      const pic = document.createElement('img');
+      pic.src = s.avatar || DEFAULT_AVATAR;
+      pic.alt = '';
+      const text = document.createElement('span');
+      const team = s.team === 'coord' ? ' (Event Coordinator)' : s.team ? ' in Team ' + s.team : '';
+      text.textContent = 'Submitted by ' + s.by + team;
+      by.append(pic, text);
+    }
+    entry.append(box, by);
+    return entry;
+  }
+
   function caption(s) {
     return (s.by ? s.by + ' - ' : '') + new Date(s.time).toLocaleString();
   }
@@ -137,7 +164,7 @@ if (boss) {
     });
     box.appendChild(link);
     addMenu(box, s.id);
-    return box;
+    return withCaption(box, s);
   }
 
   function pendingTile(s) {
@@ -164,7 +191,7 @@ if (boss) {
       text.textContent = 'Awaiting moderator approval';
       box.appendChild(text);
     }
-    return box;
+    return withCaption(box, s);
   }
 
   // ---- Right click (or press and hold on a phone): moderators and the admin only ----
