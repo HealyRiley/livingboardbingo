@@ -65,7 +65,13 @@
   button.pending-text:hover { color: #ffff00; }
   .drop.locked .hint { cursor: default; }
   .drop .hint a { color: #fff; }
-  .account { display: flex; align-items: center; gap: 8px; }
+  .account { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .account-button.discord { display: inline-flex; align-items: center; gap: 8px; }
+  .discord-logo { width: 20px; height: 20px; flex: none; }
+  .admin-form { display: flex; gap: 6px; }
+  .admin-form[hidden] { display: none; }
+  .admin-form input { font: inherit; font-size: 18px; padding: 5px 8px; background: #2b2b2b; color: #fff; border: 2px solid #5b4a30; width: 170px; }
+  .admin-error { color: #ff6b6b; font-size: 18px; }
   .account-pic { width: 28px; height: 28px; border-radius: 50%; }
   .account-name { color: #fff; }
   .account-button { font: inherit; font-size: 18px; padding: 5px 12px; background: #6b6b6b; color: #fff; border: 2px solid #3a3a3a; text-decoration: none; cursor: pointer; }
@@ -78,11 +84,7 @@
 <div class="wrap">
   <div class="bar">
     <a class="back" href="index.html">Back to board</a>
-    <span class="admin">
-      <span class="account" id="account"></span>
-      <form id="login" hidden><input type="password" id="pass" placeholder="Admin password" autocomplete="current-password"><button>Log in</button></form>
-      <button id="adminButton" class="back">Admin login</button>
-    </span>
+    <span class="account" id="account"></span>
   </div>
   <h1 id="title">Submissions</h1>
   <div class="rule"></div>

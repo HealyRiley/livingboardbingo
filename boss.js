@@ -39,8 +39,6 @@ if (boss) {
   const viewer = document.getElementById('viewer');
   const big = document.getElementById('big');
   const review = document.getElementById('review');
-  const adminButton = document.getElementById('adminButton');
-  const loginForm = document.getElementById('login');
   let me = { loggedIn: false, isMember: false, isAdmin: false, canReview: false };
   let shown = '';
   let reviewing = null; // the picture open in the popup for approval
@@ -215,31 +213,6 @@ if (boss) {
     closeViewer();
   });
 
-  // ---- Admin password login (remembered on this browser) ----
-  function showAdminState() {
-    adminButton.textContent = me.isAdmin ? 'Log out of admin' : 'Admin login';
-  }
-  adminButton.addEventListener('click', async () => {
-    if (me.isAdmin) {
-      await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logout: true }) });
-      location.reload();
-      return;
-    }
-    loginForm.hidden = !loginForm.hidden;
-    if (!loginForm.hidden) document.getElementById('pass').focus();
-  });
-  loginForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const response = await fetch('/api/admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: document.getElementById('pass').value }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) return say(data.error || 'Login failed.', true);
-    location.reload();
-  });
-
   // ---- Posting pictures ----
   // Shrinks a picture to fit under a size; used for the full picture and for the tiny blurred preview
   async function shrink(bitmap, longestSide, limit, quality) {
@@ -304,7 +277,6 @@ if (boss) {
   // ---- Start ----
   window.whoAmI.then((who) => {
     me = who;
-    showAdminState();
     if (!canPost()) {
       drop.classList.add('locked');
       hint.textContent = '';
