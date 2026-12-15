@@ -189,6 +189,68 @@ if (boss) {
     });
   });
 
+  // Organisers: right click (or press and hold on a phone) an item for a menu, including "Remove <team> colour"
+  const itemMenu = document.createElement('div');
+  itemMenu.className = 'menu';
+  itemMenu.hidden = true;
+  document.body.appendChild(itemMenu);
+  const closeItemMenu = () => { itemMenu.hidden = true; };
+
+  async function removeClaim(item, team) {
+    try {
+      await itemsApi('PATCH', { item, team, action: 'remove' });
+      say('Colour removed for Team ' + team + '.');
+    } catch (error) {
+      say(error.message, true);
+    }
+    claimsKey = '';
+    await loadClaims(true);
+  }
+
+  function showItemMenu(x, y, item) {
+    itemMenu.textContent = '';
+    const title = document.createElement('div');
+    title.className = 'menu-title';
+    title.textContent = boss.items[item][0];
+    itemMenu.appendChild(title);
+    const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
+    const options = mine.map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
+    if (mine.length > 1) options.push(['Remove all colours', async () => { for (const c of mine) await removeClaim(item, c.team); }]);
+    if (!mine.length) options.push(['No colour to remove', () => {}]);
+    options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
+    options.forEach(([label, action, colour]) => {
+      const row = document.createElement('button');
+      row.className = 'menu-row';
+      row.textContent = label;
+      if (colour) row.style.borderLeft = '6px solid ' + colour;
+      row.addEventListener('click', () => { closeItemMenu(); action(); });
+      itemMenu.appendChild(row);
+    });
+    itemMenu.hidden = false;
+    itemMenu.style.left = Math.max(0, Math.min(x, innerWidth - itemMenu.offsetWidth)) + 'px';
+    itemMenu.style.top = Math.max(0, Math.min(y, innerHeight - itemMenu.offsetHeight)) + 'px';
+  }
+  document.addEventListener('click', (e) => { if (!itemMenu.contains(e.target)) closeItemMenu(); });
+  document.addEventListener('scroll', closeItemMenu, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeItemMenu(); });
+
+  itemCards.forEach((card, item) => {
+    card.addEventListener('contextmenu', (e) => {
+      if (!me.canReview) return; // everyone else gets their browser's normal menu
+      e.preventDefault();
+      showItemMenu(e.clientX, e.clientY, item);
+    });
+    let hold;
+    let held = false;
+    card.addEventListener('touchstart', (e) => {
+      if (!me.canReview) return;
+      const touch = e.touches[0];
+      hold = setTimeout(() => { held = true; showItemMenu(touch.clientX, touch.clientY, item); }, 600);
+    }, { passive: true });
+    ['touchmove', 'touchend', 'touchcancel'].forEach((type) => card.addEventListener(type, () => clearTimeout(hold), { passive: true }));
+    card.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true); // the press-and-hold shouldn't also open the pop-up
+  });
+
   // The organisers' pop-up for one item
   const itemReview = document.getElementById('itemReview');
   let reviewItem = null;
@@ -271,7 +333,7 @@ if (boss) {
         hint.append(link, ' to post a screenshot.');
       }
     }
-    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or a blurred picture to approve or deny it. Right click any picture to delete it.');
+    if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or a blurred picture to approve or deny it. Right click an item to remove its colour, or a picture to delete it.');
     load(true);
     loadClaims(true);
   });
