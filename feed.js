@@ -98,6 +98,20 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
     const colour = TEAM_COLOURS[s.team] || '#8f8f8f';
     box.style.setProperty('--team', colour);
     if (s.team) box.classList.add('has-team');
+    // On the main page: the boss's name and hexagon picture at the top left of the screenshot
+    if (showBoss && typeof BOSSES !== 'undefined' && BOSSES[s.boss]) {
+      const boss = BOSSES[s.boss];
+      const tag = document.createElement('div');
+      tag.className = 'boss-tag';
+      const label = document.createElement('span');
+      label.textContent = boss.name;
+      const hex = document.createElement('img');
+      hex.src = WIKI + boss.tileImage;
+      hex.alt = '';
+      hex.addEventListener('error', () => hex.remove());
+      tag.append(label, hex);
+      box.appendChild(tag);
+    }
     const entry = document.createElement('div');
     entry.className = 'entry';
     const by = document.createElement('div');
@@ -125,8 +139,7 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
     }
     const stamp = document.createElement('div');
     stamp.className = 'stamp';
-    const bossName = showBoss && typeof BOSSES !== 'undefined' && BOSSES[s.boss] ? BOSSES[s.boss].name + ' - ' : '';
-    stamp.textContent = bossName + when(s.time);
+    stamp.textContent = when(s.time);
     entry.append(box, by, stamp);
     return entry;
   }
