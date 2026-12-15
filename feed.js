@@ -111,7 +111,16 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
       const team = s.team === 'coord' ? ' (Event Coordinator)' : s.team ? ' in Team ' + s.team : '';
       const name = document.createElement('strong'); // the player's name in bold
       name.textContent = s.by;
-      text.append('Submitted by ', name, team);
+      text.append('Submitted by ', name);
+      if (s.mod) {
+        const icon = document.createElement('img');
+        icon.src = 'mod-icon.png';
+        icon.alt = 'Moderator';
+        icon.title = 'Moderator';
+        icon.className = 'mod-icon';
+        text.append(' ', icon);
+      }
+      text.append(team);
       by.append(pic, text);
     }
     const stamp = document.createElement('div');

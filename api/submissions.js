@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
-const { getSession, isAdminSession } = require('./_session');
+const { getSession, isAdminSession, modIds } = require('./_session');
 
 const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
 const MAX_LISTED = 100; // how many pictures a boss page shows
@@ -45,7 +45,7 @@ async function readList(listKey, count) {
 }
 
 // What visitors may see about a submission (no Discord user ids)
-const publicFields = ({ id, time, status, by, team, avatar, boss }) => ({ id, time, status, by: by || null, team: team || null, avatar: avatar || null, boss });
+const publicFields = ({ id, time, status, by, team, avatar, boss, userId }, mods) => ({ id, time, status, by: by || null, team: team || null, avatar: avatar || null, boss, mod: Boolean(userId && mods.has(userId)) });
 
 module.exports = async function handler(req, res) {
   try {
@@ -54,7 +54,8 @@ module.exports = async function handler(req, res) {
       const lists = await Promise.all(BOSSES.map(async (b) => (await readList('lbb:subs:' + b, MAX_LISTED)).map((entry) => ({ ...entry, boss: b }))));
       const all = lists.flat().sort((a, b) => b.time - a.time).slice(0, MAX_LISTED);
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      return res.status(200).json({ submissions: all.map(publicFields) });
+      const mods = await modIds();
+      return res.status(200).json({ submissions: all.map((entry) => publicFields(entry, mods)) });
     }
     const boss = String((req.query && req.query.boss) || '');
     if (!BOSSES.includes(boss)) return res.status(400).json({ error: 'Unknown boss.' });
@@ -62,10 +63,10 @@ module.exports = async function handler(req, res) {
     const id = String((req.query && req.query.id) || '');
 
     if (req.method === 'GET') {
-      const list = await readList(listKey, MAX_LISTED);
+      const [list, mods] = await Promise.all([readList(listKey, MAX_LISTED), modIds()]);
       // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      return res.status(200).json({ submissions: list.map((entry) => publicFields({ ...entry, boss })) });
+      return res.status(200).json({ submissions: list.map((entry) => publicFields({ ...entry, boss }, mods)) });
     }
 
     if (req.method === 'PATCH' || req.method === 'DELETE') {

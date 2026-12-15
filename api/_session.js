@@ -20,7 +20,14 @@ function cookie(name, value, maxAgeSeconds, req) {
   return name + '=' + encodeURIComponent(value) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAgeSeconds + secure;
 }
 
+// Remembers who the Discord moderators are, so everyone's lists and posts can show the gavel next to their name
+async function rememberMod(who) {
+  if (!who || !who.userId) return;
+  await redis(who.isMod ? 'HSET' : 'HDEL', 'lbb:mods', who.userId, ...(who.isMod ? ['1'] : [])).catch(() => {});
+}
+
 async function createSession(res, req, tokens, who) {
+  await rememberMod(who);
   const id = crypto.randomBytes(32).toString('hex');
   const session = { ...who, ...tokens, checkedAt: Date.now() };
   await redis('SET', 'lbb:session:' + id, JSON.stringify(session), 'EX', DAYS * 86400);
@@ -44,6 +51,7 @@ async function getSession(req) {
       await redis('DEL', key);
       return null;
     }
+    await rememberMod(session);
     await redis('SET', key, JSON.stringify(session), 'EX', DAYS * 86400);
   }
   return { userId: session.userId, name: session.name, avatar: session.avatar, isMember: session.isMember, isMod: session.isMod };
@@ -85,4 +93,9 @@ async function canReview(req) {
   return Boolean(entry && JSON.parse(entry).team === 'coord');
 }
 
-module.exports = { readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };
+// The ids of every moderator who has logged in (a Set)
+async function modIds() {
+  return new Set(((await redis('HKEYS', 'lbb:mods').catch(() => [])) || []));
+}
+
+module.exports = { modIds, readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };

@@ -8,7 +8,7 @@
 const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { checkPassword } = require('./_admin');
-const { getSession, isAdminSession } = require('./_session');
+const { getSession, isAdminSession, modIds } = require('./_session');
 
 const TEAMS = ['1', '2', '3', '4', 'coord'];
 const ROSTER = 'lbb:roster'; // user id -> { name, avatar, team, time, manual? }
@@ -34,9 +34,10 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const teams = Object.fromEntries(TEAMS.map((t) => [t, []]));
-      (await readRoster())
+      const [roster, mods] = await Promise.all([readRoster(), modIds()]);
+      roster
         .sort((a, b) => a.time - b.time)
-        .forEach((p) => { if (teams[p.team]) teams[p.team].push({ id: p.userId, name: p.name, avatar: p.avatar, manual: Boolean(p.manual) }); });
+        .forEach((p) => { if (teams[p.team]) teams[p.team].push({ id: p.userId, name: p.name, avatar: p.avatar, manual: Boolean(p.manual), mod: mods.has(p.userId) }); });
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
       return res.status(200).json({ teams });
     }

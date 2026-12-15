@@ -37,3 +37,4 @@ button.pending-text:hover { color: #ffff00; }
 .stamp { margin-top: 2px; font-size: 16px; color: #a8a8a8; }
 .menu { z-index: 30; }
 .by strong { font-weight: bold; }
+.mod-icon { height: 20px !important; width: auto !important; border-radius: 0 !important; image-rendering: pixelated; vertical-align: middle; flex: none; }

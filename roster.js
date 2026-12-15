@@ -8,6 +8,16 @@
   let me = {};
   let shown = '';
 
+  // The gavel shown beside a Discord moderator's name
+  const modIcon = () => {
+    const icon = document.createElement('img');
+    icon.src = 'mod-icon.png';
+    icon.alt = 'Moderator';
+    icon.title = 'Moderator: ask them to approve a submission';
+    icon.className = 'mod-icon';
+    return icon;
+  };
+
   // ---- The five columns ----
   const lists = {};
   COLUMNS.forEach((c) => {
@@ -103,6 +113,7 @@
           const name = document.createElement('span');
           name.textContent = person.name;
           row.append(pic, name);
+          if (person.mod) row.append(modIcon());
           if (me.canManageTeams) {
             row.draggable = true;
             row.classList.add('movable');
