@@ -36,12 +36,7 @@ if (boss) {
   const shots = document.getElementById('shots');
   const none = document.getElementById('none');
   const fileInput = document.getElementById('file');
-  const viewer = document.getElementById('viewer');
-  const big = document.getElementById('big');
-  const review = document.getElementById('review');
   let me = { loggedIn: false, isMember: false, isAdmin: false, canReview: false };
-  let shown = '';
-  let reviewing = null; // the picture open in the popup for approval
 
   let fade;
   const say = (text, isError) => {
@@ -56,189 +51,8 @@ if (boss) {
     if (!response.ok) throw new Error(data.error || 'Something went wrong.');
     return data;
   });
-  const fullUrl = (id) => '/api/submission-image?id=' + id;
-
-  // ---- The big popup ----
-  function openViewer(id, forReview) {
-    reviewing = forReview ? id : null;
-    review.hidden = !forReview;
-    big.src = fullUrl(id) + (forReview ? '&t=' + Date.now() : '');
-    viewer.hidden = false;
-  }
-  function closeViewer() {
-    viewer.hidden = true;
-    reviewing = null;
-    big.removeAttribute('src');
-  }
-  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target === big) closeViewer(); });
-  document.getElementById('approve').addEventListener('click', () => decide(reviewing, true));
-  document.getElementById('deny').addEventListener('click', () => decide(reviewing, false));
-
-  async function decide(id, approve) {
-    if (!id) return;
-    try {
-      if (approve) await api('&id=' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve' }) });
-      else await api('&id=' + id, { method: 'DELETE' });
-      closeViewer();
-      say(approve ? 'Approved. Everyone can see it now.' : 'Denied and removed.');
-    } catch (error) {
-      say(error.message, true);
-    }
-    shown = '';
-    load(true);
-  }
-
-  async function removePicture(id) {
-    try {
-      await api('&id=' + id, { method: 'DELETE' });
-      say('Picture deleted.');
-    } catch (error) {
-      say(error.message, true);
-    }
-    shown = '';
-    load(true);
-  }
-
-  // ---- The list of pictures ----
-  // Ordinary checks can be shared between visitors by Vercel's cache; after your own change, ask for a fresh copy
-  async function load(fresh) {
-    try {
-      const data = await api(fresh ? '&t=' + Date.now() : '');
-      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview;
-      none.hidden = data.submissions.length > 0;
-      if (key === shown) return; // nothing changed, so leave the pictures alone
-      shown = key;
-      shots.textContent = '';
-      data.submissions.forEach((s) => shots.appendChild(s.status === 'approved' ? approvedTile(s) : pendingTile(s)));
-    } catch (error) {
-      say('Could not load submissions: ' + error.message, true);
-    }
-  }
-
-  // Team colours, as on the board
-  const TEAM_COLOURS = { 1: '#e0513f', 2: '#4f8fe6', 3: '#4fb868', 4: '#a864cc', coord: '#c8c8c8' };
-  const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
-
-  // A picture with "Submitted by <name> in Team <n>" underneath, in the team's colour
-  function withCaption(box, s) {
-    const colour = TEAM_COLOURS[s.team] || '#8f8f8f';
-    box.style.setProperty('--team', colour);
-    if (s.team) box.classList.add('has-team');
-    const entry = document.createElement('div');
-    entry.className = 'entry';
-    const by = document.createElement('div');
-    by.className = 'by';
-    by.style.color = colour;
-    if (s.by) {
-      const pic = document.createElement('img');
-      pic.src = s.avatar || DEFAULT_AVATAR;
-      pic.alt = '';
-      const text = document.createElement('span');
-      const team = s.team === 'coord' ? ' (Event Coordinator)' : s.team ? ' in Team ' + s.team : '';
-      text.textContent = 'Submitted by ' + s.by + team;
-      by.append(pic, text);
-    }
-    entry.append(box, by);
-    return entry;
-  }
-
-  function caption(s) {
-    return (s.by ? s.by + ' - ' : '') + new Date(s.time).toLocaleString();
-  }
-
-  function approvedTile(s) {
-    const box = document.createElement('div');
-    box.className = 'shot';
-    const link = document.createElement('a');
-    link.href = fullUrl(s.id);
-    link.title = caption(s);
-    const img = document.createElement('img');
-    img.src = link.href;
-    img.alt = 'Submitted screenshot';
-    img.loading = 'lazy';
-    link.appendChild(img);
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (held) { held = false; return; } // a press and hold just opened the menu
-      openViewer(s.id, false);
-    });
-    box.appendChild(link);
-    addMenu(box, s.id);
-    return withCaption(box, s);
-  }
-
-  function pendingTile(s) {
-    const box = document.createElement('div');
-    box.className = 'shot pending';
-    box.title = caption(s);
-    const blur = document.createElement('div');
-    blur.className = 'blurred';
-    const img = document.createElement('img');
-    img.src = fullUrl(s.id) + '&thumb=1'; // only a tiny preview: the real picture stays hidden until approved
-    img.alt = '';
-    blur.appendChild(img);
-    box.appendChild(blur);
-    if (me.canReview) {
-      const view = document.createElement('button');
-      view.className = 'pending-text view';
-      view.textContent = 'View';
-      view.addEventListener('click', () => openViewer(s.id, true));
-      box.appendChild(view);
-      addMenu(box, s.id);
-    } else {
-      const text = document.createElement('div');
-      text.className = 'pending-text';
-      text.textContent = 'Awaiting moderator approval';
-      box.appendChild(text);
-    }
-    return withCaption(box, s);
-  }
-
-  // ---- Right click (or press and hold on a phone): moderators and the admin only ----
-  let held = false;
-  const menu = document.createElement('div');
-  menu.className = 'menu';
-  menu.hidden = true;
-  document.body.appendChild(menu);
-  const closeMenu = () => { menu.hidden = true; };
-  function addMenu(box, id) {
-    box.addEventListener('contextmenu', (e) => {
-      if (!me.canReview) return; // everyone else gets their browser's normal menu
-      e.preventDefault();
-      showMenu(e.clientX, e.clientY, id);
-    });
-    let hold;
-    box.addEventListener('touchstart', (e) => {
-      if (!me.canReview) return;
-      const touch = e.touches[0];
-      hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
-    }, { passive: true });
-    ['touchmove', 'touchend', 'touchcancel'].forEach((type) => box.addEventListener(type, () => clearTimeout(hold), { passive: true }));
-  }
-  function showMenu(x, y, id) {
-    menu.textContent = '';
-    const title = document.createElement('div');
-    title.className = 'menu-title';
-    title.textContent = 'Choose Option';
-    menu.appendChild(title);
-    [['Open', () => openViewer(id, false)], ['Delete', () => removePicture(id)], ['Cancel', () => {}]].forEach(([label, action]) => {
-      const row = document.createElement('button');
-      row.className = 'menu-row';
-      row.textContent = label;
-      row.addEventListener('click', () => { closeMenu(); action(); });
-      menu.appendChild(row);
-    });
-    menu.hidden = false;
-    menu.style.left = Math.max(0, Math.min(x, innerWidth - menu.offsetWidth)) + 'px';
-    menu.style.top = Math.max(0, Math.min(y, innerHeight - menu.offsetHeight)) + 'px';
-  }
-  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
-  document.addEventListener('scroll', closeMenu, true);
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    closeMenu();
-    closeViewer();
-  });
+  const feed = makeFeed({ shots, none, say, listUrl: '/api/submissions?boss=' + bossId });
+  const load = (fresh) => (fresh ? feed.refresh() : feed.load());
 
   // ---- Posting pictures ----
   // Shrinks a picture to fit under a size; used for the full picture and for the tiny blurred preview
@@ -444,6 +258,7 @@ if (boss) {
 
   window.whoAmI.then((who) => {
     me = who;
+    feed.setMe(who);
     if (!canPost()) {
       drop.classList.add('locked');
       hint.textContent = '';
@@ -457,7 +272,6 @@ if (boss) {
       }
     }
     if (me.canReview) say((me.isAdmin ? 'Admin' : 'Moderator') + ': click an item or View on a blurred picture to approve or deny it. Right click any picture to delete it.');
-    shown = '';
     load(true);
     loadClaims(true);
   });

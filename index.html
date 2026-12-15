@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Living Board Bingo</title>
+<link rel="stylesheet" href="feed.css">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
@@ -36,6 +37,11 @@
   .account-button.discord { background: #5865f2; border-color: #3b45a8; }
   .account-button.discord:hover { background: #6d78f5; }
   .top { display: flex; justify-content: flex-end; min-height: 36px; margin-bottom: 4px; }
+  /* Every submission, from all the boss pages (players post on the boss pages, not here) */
+  .all-subs { max-width: 1500px; margin: 28px auto 0; background: #2b2b2b; border: 2px solid #5b4a30; border-radius: 6px; padding: 16px; }
+  .all-subs h2 { font-weight: normal; font-size: 40px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 0 0 8px; }
+  .all-subs .status { text-align: center; min-height: 22px; margin: 0 0 8px; color: #ffff00; font-size: 18px; }
+  .all-subs .status.error { color: #ff6b6b; }
   /* Team lists under the board */
   .teams { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; max-width: 1500px; margin: 28px auto 0; }
   @media (max-width: 900px) { .teams { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
@@ -83,9 +89,17 @@
 <h1>Living Board Bingo</h1>
 <div class="board"><svg id="map" role="img" aria-label="Hexagonal board with a team base in each corner"></svg></div>
 <div class="teams" id="teams"></div>
+<section class="all-subs">
+  <h2>Submissions</h2>
+  <p class="status" id="status" role="status"></p>
+  <div class="shots" id="shots"></div>
+  <p class="none" id="none" hidden>No submissions yet.</p>
+</section>
 <script src="auth.js"></script>
 <script src="boss-data.js"></script>
 <script src="script.js"></script>
 <script src="roster.js"></script>
+<script src="feed.js"></script>
+<script src="main-feed.js"></script>
 </body>
 </html>

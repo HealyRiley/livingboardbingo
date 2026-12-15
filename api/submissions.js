@@ -1,5 +1,6 @@
 // Shared submissions for each boss.
-//   GET    /api/submissions?boss=zulrah            -> the list, newest first: [{ id, time, status, by }]
+//   GET    /api/submissions?boss=zulrah            -> the list, newest first: [{ id, time, status, by, team, avatar, boss }]
+//   GET    /api/submissions?all=1                  -> every boss's submissions together (main page)
 //   POST   /api/submissions?boss=zulrah            -> add a picture { image, thumb } (Discord clan member or admin)
 //   PATCH  /api/submissions?boss=zulrah&id=<id>    -> { action: 'approve' } (moderator or admin)
 //   DELETE /api/submissions?boss=zulrah&id=<id>    -> deny / delete (moderator or admin)
@@ -43,8 +44,18 @@ async function readList(listKey, count) {
   }).filter(Boolean);
 }
 
+// What visitors may see about a submission (no Discord user ids)
+const publicFields = ({ id, time, status, by, team, avatar, boss }) => ({ id, time, status, by: by || null, team: team || null, avatar: avatar || null, boss });
+
 module.exports = async function handler(req, res) {
   try {
+    // ?all=1 (main page): every boss's submissions together, newest first
+    if (req.method === 'GET' && req.query && req.query.all) {
+      const lists = await Promise.all(BOSSES.map(async (b) => (await readList('lbb:subs:' + b, MAX_LISTED)).map((entry) => ({ ...entry, boss: b }))));
+      const all = lists.flat().sort((a, b) => b.time - a.time).slice(0, MAX_LISTED);
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
+      return res.status(200).json({ submissions: all.map(publicFields) });
+    }
     const boss = String((req.query && req.query.boss) || '');
     if (!BOSSES.includes(boss)) return res.status(400).json({ error: 'Unknown boss.' });
     const listKey = 'lbb:subs:' + boss;
@@ -54,7 +65,7 @@ module.exports = async function handler(req, res) {
       const list = await readList(listKey, MAX_LISTED);
       // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      return res.status(200).json({ submissions: list.map(({ id: pid, time, status, by, team, avatar }) => ({ id: pid, time, status, by: by || null, team: team || null, avatar: avatar || null })) });
+      return res.status(200).json({ submissions: list.map((entry) => publicFields({ ...entry, boss })) });
     }
 
     if (req.method === 'PATCH' || req.method === 'DELETE') {
