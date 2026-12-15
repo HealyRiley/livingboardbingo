@@ -2,7 +2,7 @@
 // Uses TEAMS (names and colours) from script.js.
 (() => {
   const COLUMNS = TEAMS.map((t, i) => ({ id: String(i + 1), name: t.name, colour: t.roof[0] }))
-    .concat([{ id: 'coord', name: 'Event Coordinators', colour: '#000000' }]);
+    .concat([{ id: 'coord', name: 'Event Coordinators', colour: '#ffff00' }]);
   const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
   const area = document.getElementById('teams');
   let me = {};
