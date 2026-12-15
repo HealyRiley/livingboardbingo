@@ -109,7 +109,9 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
       pic.alt = '';
       const text = document.createElement('span');
       const team = s.team === 'coord' ? ' (Event Coordinator)' : s.team ? ' in Team ' + s.team : '';
-      text.textContent = 'Submitted by ' + s.by + team;
+      const name = document.createElement('strong'); // the player's name in bold
+      name.textContent = s.by;
+      text.append('Submitted by ', name, team);
       by.append(pic, text);
     }
     const stamp = document.createElement('div');
