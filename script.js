@@ -83,6 +83,7 @@ TEAMS.forEach((team) => {
 
 // Tiles that open a boss's submissions page. Each number is a position in the list of tiles (counting row by row).
 const BOSS_TILES = { 22: 'zulrah', 52: 'vorkath' };
+const bossTiles = {}; // boss id -> where its tile is drawn, used to shade completed tiles
 
 tiles.forEach(({ col, row }, index) => {
   const { x, y } = centre(col, row);
@@ -109,6 +110,9 @@ tiles.forEach(({ col, row }, index) => {
   inside.appendChild(picture);
   inside.appendChild(make('rect', { x: x - SIZE, y: y + 12, width: SIZE * 2, height: 40, fill: 'rgba(0, 0, 0, .6)' }));
   link.appendChild(inside);
+  const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + index + ')' }); // filled in by shadeTiles()
+  link.appendChild(shade);
+  bossTiles[BOSS_TILES[index]] = { x, y, shade, link, name: boss.name };
   link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
   link.appendChild(make('text', { class: 'tile-label', x, y: y + 31 }, boss.name));
   svg.appendChild(link);
@@ -137,3 +141,105 @@ const minY = Math.min(...ys) - hexHeight / 2 - 60;
 const maxY = Math.max(...ys) + hexHeight / 2 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
 
+
+// ---- Completed tiles: shaded in the colour of each team that finished them ----
+// Organisers (event coordinators, moderators, the admin) right click a boss tile to set this.
+(() => {
+  const COLOURS = { 1: TEAMS[0].roof[1], 2: TEAMS[1].roof[1], 3: TEAMS[2].roof[1], 4: TEAMS[3].roof[1] };
+  let done = [];
+  let me = {};
+  let lastKey = '';
+
+  function shadeTiles() {
+    Object.entries(bossTiles).forEach(([id, t]) => {
+      t.shade.textContent = '';
+      const teams = done.filter((d) => d.tile === id).map((d) => d.team).sort();
+      const width = (2 * SIZE) / (teams.length || 1); // several teams: side-by-side stripes
+      teams.forEach((team, i) => {
+        t.shade.appendChild(make('rect', { x: t.x - SIZE + i * width, y: t.y - hexHeight / 2, width, height: hexHeight, fill: COLOURS[team], opacity: 0.72 }));
+      });
+    });
+  }
+
+  async function load(fresh) {
+    try {
+      const response = await fetch('/api/tiles' + (fresh ? '?t=' + Date.now() : ''));
+      const data = await response.json();
+      if (!response.ok) return;
+      const key = JSON.stringify(data.done);
+      if (key === lastKey) return;
+      lastKey = key;
+      done = data.done;
+      shadeTiles();
+    } catch (e) { /* try again next time */ }
+  }
+
+  async function setDone(tile, team, isDone) {
+    const response = await fetch('/api/tiles', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tile, team, done: isDone }),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      alert(data.error || 'Something went wrong.');
+    }
+    lastKey = '';
+    load(true);
+  }
+
+  // The right-click menu
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.hidden = true;
+  document.body.appendChild(menu);
+  function showMenu(x, y, id) {
+    menu.textContent = '';
+    const title = document.createElement('div');
+    title.className = 'menu-title';
+    title.textContent = bossTiles[id].name;
+    menu.appendChild(title);
+    const options = TEAMS.map((team, i) => {
+      const n = String(i + 1);
+      const isDone = done.some((d) => d.tile === id && d.team === n);
+      return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
+    });
+    if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
+    options.push(['Cancel', () => {}]);
+    options.forEach(([label, action, colour]) => {
+      const row = document.createElement('button');
+      row.className = 'menu-row';
+      row.textContent = label;
+      if (colour) { row.style.borderLeft = '6px solid ' + colour; }
+      row.addEventListener('click', () => { menu.hidden = true; action(); });
+      menu.appendChild(row);
+    });
+    menu.hidden = false;
+    menu.style.left = Math.max(0, Math.min(x, innerWidth - menu.offsetWidth)) + 'px';
+    menu.style.top = Math.max(0, Math.min(y, innerHeight - menu.offsetHeight)) + 'px';
+  }
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.hidden = true; });
+  document.addEventListener('scroll', () => { menu.hidden = true; }, true);
+
+  Object.entries(bossTiles).forEach(([id, t]) => {
+    t.link.addEventListener('contextmenu', (e) => {
+      if (!me.canReview) return; // everyone else gets their browser's normal menu
+      e.preventDefault();
+      showMenu(e.clientX, e.clientY, id);
+    });
+    let hold; // press and hold on a phone
+    let held = false;
+    t.link.addEventListener('touchstart', (e) => {
+      if (!me.canReview) return;
+      const touch = e.touches[0];
+      hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
+    }, { passive: true });
+    ['touchmove', 'touchend', 'touchcancel'].forEach((type) => t.link.addEventListener(type, () => clearTimeout(hold), { passive: true }));
+    t.link.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  });
+
+  load(true);
+  if (window.whoAmI) window.whoAmI.then((who) => { me = who; });
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+})();
