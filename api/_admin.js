@@ -8,10 +8,11 @@ const MAX_WRONG = 5; // wrong passwords allowed per 15 minutes, per visitor
 
 const digest = (text) => crypto.createHash('sha256').update(String(text)).digest();
 
-// Checks a typed admin password. Sends the error reply and returns false if it's wrong.
-async function checkPassword(given, req, res) {
-  const key = process.env.ADMIN_KEY;
-  if (!key) { res.status(500).json({ error: 'ADMIN_KEY is not set in Vercel yet.' }); return false; }
+// Checks a typed password against a Vercel setting (ADMIN_KEY unless another is named).
+// Sends the error reply and returns false if it's wrong.
+async function checkPassword(given, req, res, setting = 'ADMIN_KEY') {
+  const key = process.env[setting];
+  if (!key) { res.status(500).json({ error: setting + ' is not set in Vercel yet.' }); return false; }
   const ip = String(req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
   const failKey = 'lbb:wrong:' + ip;
   const wrong = Number(await redis('GET', failKey)) || 0;

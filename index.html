@@ -36,14 +36,47 @@
   .account-button.discord { background: #5865f2; border-color: #3b45a8; }
   .account-button.discord:hover { background: #6d78f5; }
   .top { display: flex; justify-content: flex-end; min-height: 36px; margin-bottom: 4px; }
+  /* Team lists under the board */
+  .teams { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; max-width: 1500px; margin: 28px auto 0; }
+  @media (max-width: 900px) { .teams { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+  .team-column { background: #2b2b2b; border: 2px solid #5b4a30; border-radius: 4px; padding: 12px; min-width: 0; }
+  .team-column h2 { font-weight: normal; font-size: 40px; line-height: 1.1; text-align: center; margin: 0 0 12px; text-shadow: 2px 2px 0 #000; }
+  /* black text needs a thin light edge to show on the dark background */
+  .team-column.coord h2 { text-shadow: -1px -1px 0 #9a9a9a, 1px -1px 0 #9a9a9a, -1px 1px 0 #9a9a9a, 1px 1px 0 #9a9a9a; }
+  .team-column ul { list-style: none; margin: 0; padding: 0; }
+  .team-column li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 20px; overflow-wrap: anywhere; }
+  .team-column li img { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .team-column li.empty { color: #8f8f8f; justify-content: center; }
+  .menu { position: fixed; z-index: 30; min-width: 160px; background: #5d5447; border: 1px solid #000; box-shadow: 2px 2px 6px rgba(0,0,0,.6); }
+  .menu[hidden] { display: none; }
+  .menu-title { background: #2b2b2b; color: #fff; padding: 3px 8px; border-bottom: 1px solid #000; font-size: 18px; }
+  .menu-row { display: block; width: 100%; text-align: left; font: inherit; font-size: 18px; color: #fff; background: none; border: 0; padding: 3px 8px; cursor: pointer; }
+  .menu-row:hover { color: #ffff00; background: #4a4337; }
+  /* The choose-your-team pop-up */
+  .picker { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .8); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .picker-box { background: #2b2b2b; border: 6px solid #5b4a30; outline: 2px solid #c9a24a; outline-offset: -1px; border-radius: 6px; padding: 20px; max-width: 520px; width: 100%; text-align: center; }
+  .picker-box h2 { font-weight: normal; font-size: 40px; color: #ffff00; text-shadow: 2px 2px 0 #000; margin: 0 0 6px; }
+  .picker-box p { margin: 0 0 14px; color: #c8c8c8; font-size: 18px; }
+  .picker-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .picker-team { font: inherit; font-size: 24px; color: #fff; padding: 10px; border: 2px solid #000; cursor: pointer; }
+  .picker-team:hover { filter: brightness(1.15); }
+  .picker-team.coord { grid-column: 1 / -1; background: #000; border-color: #9a9a9a; }
+  .picker-pass { display: flex; gap: 8px; margin-top: 12px; }
+  .picker-pass[hidden] { display: none; }
+  .picker-pass input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 6px 8px; background: #111; color: #fff; border: 2px solid #5b4a30; }
+  .picker-pass button { font: inherit; font-size: 18px; padding: 6px 16px; background: #2f9449; color: #fff; border: 2px solid #000; cursor: pointer; }
+  .picker-box .picker-error { color: #ff6b6b; margin: 10px 0 0; min-height: 0; }
+  .picker-later { font: inherit; font-size: 16px; margin-top: 14px; background: none; border: 0; color: #8f8f8f; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
 <body>
 <div class="top"><div class="account" id="account"></div></div>
 <h1>Living Board Bingo</h1>
 <div class="board"><svg id="map" role="img" aria-label="Hexagonal board with a team base in each corner"></svg></div>
+<div class="teams" id="teams"></div>
 <script src="auth.js"></script>
 <script src="boss-data.js"></script>
 <script src="script.js"></script>
+<script src="roster.js"></script>
 </body>
 </html>
