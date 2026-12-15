@@ -65,7 +65,7 @@ window.whoAmI = (async () => {
     input.type = 'password';
     input.placeholder = 'Admin password';
     input.autocomplete = 'current-password';
-    const go = button('Log in');
+    const go = button('Enter');
     form.append(input, go);
     const error = document.createElement('span');
     error.className = 'admin-error';
