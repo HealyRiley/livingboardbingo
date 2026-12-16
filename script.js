@@ -141,6 +141,40 @@ const minY = Math.min(...ys) - hexHeight / 2 - 60;
 const maxY = Math.max(...ys) + hexHeight / 2 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
 
+// ---- Scroll wheel over the board zooms the island in and out (towards the mouse) ----
+const MIN_ZOOM = 0.5; // can't shrink the island past half its size, so it can never disappear
+const MAX_ZOOM = 3;
+const full = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+let zoom = 1;
+let view = { ...full };
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault(); // zoom the board instead of scrolling the page
+  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015))));
+  if (next === zoom) return;
+  const box = svg.getBoundingClientRect();
+  // where the mouse is, as a fraction of the picture (the picture is fitted and centred inside the svg element)
+  const fit = Math.min(box.width / view.w, box.height / view.h);
+  const px = view.x + (e.clientX - box.left - (box.width - view.w * fit) / 2) / fit;
+  const py = view.y + (e.clientY - box.top - (box.height - view.h * fit) / 2) / fit;
+  const fx = (px - view.x) / view.w;
+  const fy = (py - view.y) / view.h;
+  zoom = next;
+  const w = full.w / zoom;
+  const h = full.h / zoom;
+  let x = px - fx * w;
+  let y = py - fy * h;
+  // keep the island in view: the picture may not slide fully away from the middle of the board
+  if (zoom >= 1) {
+    x = Math.min(full.x + full.w - w, Math.max(full.x, x));
+    y = Math.min(full.y + full.h - h, Math.max(full.y, y));
+  } else {
+    x = full.x + (full.w - w) / 2;
+    y = full.y + (full.h - h) / 2;
+  }
+  view = { x, y, w, h };
+  svg.setAttribute('viewBox', [x, y, w, h].join(' '));
+}, { passive: false });
+
 
 // ---- Completed tiles: shaded in the colour of each team that finished them ----
 // Organisers (event coordinators, moderators, the admin) right click a boss tile to set this.
