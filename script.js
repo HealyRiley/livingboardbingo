@@ -285,9 +285,18 @@ svg.addEventListener('wheel', (e) => {
     Object.entries(bossTiles).forEach(([id, t]) => {
       t.shade.textContent = '';
       const teams = done.filter((d) => d.tile === id).map((d) => d.team).sort();
-      const width = (2 * SIZE) / (teams.length || 1); // several teams: side-by-side stripes
+      const R = 2 * SIZE, n = teams.length;
       teams.forEach((team, i) => {
-        t.shade.appendChild(make('rect', { x: t.x - SIZE + i * width, y: t.y - hexHeight / 2, width, height: hexHeight, fill: COLOURS[team], opacity: 0.72 }));
+        const fill = COLOURS[team], opacity = 0.72;
+        if (n === 1) t.shade.appendChild(make('rect', { x: t.x - SIZE, y: t.y - hexHeight / 2, width: 2 * SIZE, height: hexHeight, fill, opacity }));
+        else if (n === 2) t.shade.appendChild(make('rect', { x: t.x - SIZE + i * SIZE, y: t.y - hexHeight / 2, width: SIZE, height: hexHeight, fill, opacity })); // 50/50 down the middle
+        else if (n === 3) { // like a pie chart, a third each
+          const at = (deg) => (t.x + Math.cos(deg * Math.PI / 180) * R).toFixed(1) + ',' + (t.y + Math.sin(deg * Math.PI / 180) * R).toFixed(1);
+          const a = -90 + 120 * i;
+          t.shade.appendChild(make('polygon', { points: t.x + ',' + t.y + ' ' + at(a) + ' ' + at(a + 40) + ' ' + at(a + 80) + ' ' + at(a + 120), fill, opacity }));
+        } else { // four: a quarter each, one in each corner
+          t.shade.appendChild(make('rect', { x: t.x - (i % 2 ? 0 : SIZE), y: t.y - (i < 2 ? hexHeight / 2 : 0), width: SIZE, height: hexHeight / 2, fill, opacity }));
+        }
       });
     });
   }

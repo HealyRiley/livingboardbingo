@@ -505,7 +505,10 @@
   panel.appendChild(title);
   const blankItem = draggable('Blank tile', hex('#3b3b3b', '#8f8f8f'), 'blank');
   const fogItem = draggable('Fog of war', cloudIcon(), 'fog');
-  draggable('Team tile', hex('#8f8f8f', '#5b5b5b'), 'newhome');
+  const quartered = () => '<svg viewBox="0 0 40 36" width="40" height="36"><defs><clipPath id="team-icon-clip"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18"/></clipPath></defs><g clip-path="url(#team-icon-clip)">' +
+    [['1', 0, 0], ['2', 20, 0], ['3', 0, 18], ['4', 20, 18]].map(([t, x, y]) => '<rect x="' + x + '" y="' + y + '" width="20" height="18" fill="' + colourOf(t) + '"/>').join('') +
+    '</g><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linejoin="round"/></svg>'; // red, blue, green and purple quarters: the team tile can be any of the four colours
+  draggable('Team tile', quartered(), 'newhome');
   const drawItem = toggle('Draw line', pencilIcon('#8f8f8f'), 'draw');
   const eraserItem = toggle('Eraser', eraserIcon, 'erase');
   const hint = document.createElement('p');
