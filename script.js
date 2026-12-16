@@ -102,21 +102,48 @@ function bossPosition(id, placed) {
   const start = DEFAULT_BOSS_TILES[id];
   return start === undefined ? null : { col: tiles[start].col, row: tiles[start].row };
 }
-// Splits a boss name over up to three lines, with the biggest letters that fit in the hexagon
-function labelLines(name) {
-  for (const [size, limit, maxLines] of [[22, 8, 1], [16, 11, 2], [13, 14, 3], [11, 17, 3]]) {
-    const lines = [];
-    let ok = true;
-    name.split(' ').forEach((word) => {
-      if (word.length > limit) ok = false;
-      if (lines.length && (lines[lines.length - 1] + ' ' + word).length <= limit) lines[lines.length - 1] += ' ' + word;
-      else lines.push(word);
-    });
-    if (ok && lines.length <= maxLines) return { size, lines };
-  }
-  return { size: 11, lines: [name] };
+// Works out how to write a boss's name on its hexagon: the biggest letters that fit, over up to three lines, with every line
+// small enough for the width of the hexagon where it sits. Returns { size, lines, bandTop, bandHeight, baselines } relative to the tile's centre.
+const R = SIZE - GAP; // a tile's corner radius as drawn
+const HALF_HEIGHT = (R * Math.sqrt(3)) / 2;
+const measure = document.createElement('canvas').getContext('2d');
+const textWidth = (text, size) => { measure.font = size + "px 'RuneScape Plain 12', Arial, sans-serif"; return measure.measureText(text).width; };
+const BAND_CENTRE = { 1: 14, 2: 12, 3: 9 }; // how far below the tile's centre the middle of the dark band sits, by number of lines
+function splits(words, n) { // every way of cutting the words into n runs of neighbouring words
+  if (n === 1) return [[words.join(' ')]];
+  const out = [];
+  for (let i = 1; i <= words.length - n + 1; i++) splits(words.slice(i), n - 1).forEach((rest) => out.push([words.slice(0, i).join(' '), ...rest]));
+  return out;
 }
+function layoutLabel(name) {
+  const words = name.split(' ');
+  for (const size of [22, 20, 18, 16, 14, 13, 12, 11]) {
+    const lineHeight = size + 2;
+    for (let n = 1; n <= Math.min(3, words.length); n++) {
+      const blockHeight = n * lineHeight;
+      const centre = BAND_CENTRE[n];
+      const fits = (lines) => lines.every((line, i) => {
+        const lineCentre = centre - blockHeight / 2 + lineHeight * (i + 0.5);
+        const reach = Math.abs(lineCentre) + size / 2; // the edge of the letters furthest from the tile's centre
+        return reach <= HALF_HEIGHT - 1 && textWidth(line, size) <= 2 * (R - reach / Math.sqrt(3)) - 6;
+      });
+      const found = splits(words, n).find(fits);
+      if (found) {
+        return {
+          size,
+          lines: found,
+          bandTop: centre - blockHeight / 2 - 4,
+          bandHeight: blockHeight + 8,
+          centres: found.map((_, i) => centre - blockHeight / 2 + lineHeight * (i + 0.5)),
+        };
+      }
+    }
+  }
+  return { size: 11, lines: [name], bandTop: 6, bandHeight: 30, centres: [21] };
+}
+let lastPlaced = {};
 function renderBossTiles(placed) {
+  lastPlaced = placed;
   bossLayer.textContent = '';
   defs.querySelectorAll('clipPath[id^="clip-"]').forEach((c) => c.remove());
   Object.keys(bossTiles).forEach((id) => delete bossTiles[id]);
@@ -139,21 +166,20 @@ function renderBossTiles(placed) {
     const picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
     picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
     inside.appendChild(picture);
-    const { size, lines } = labelLines(boss.name);
-    const lineHeight = size === 22 ? 22 : size + 2;
-    const first = size === 22 ? y + 31 : y + 37 - (lines.length - 1) * lineHeight; // baseline of the first line
-    inside.appendChild(make('rect', { x: x - SIZE, y: size === 22 ? y + 12 : first - size - 4, width: SIZE * 2, height: 60, fill: 'rgba(0, 0, 0, .6)' }));
+    const label = layoutLabel(boss.name);
+    inside.appendChild(make('rect', { x: x - SIZE, y: y + label.bandTop, width: SIZE * 2, height: label.bandHeight, fill: 'rgba(0, 0, 0, .6)' }));
     link.appendChild(inside);
     const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + id + ')' }); // filled in by shadeTiles()
     link.appendChild(shade);
     bossTiles[id] = { x, y, shade, link, name: boss.name };
     link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
-    lines.forEach((line, i) => link.appendChild(make('text', { class: 'tile-label', x, y: first + i * lineHeight, style: size === 22 ? '' : 'font-size:' + size + 'px' }, line)));
+    label.lines.forEach((line, i) => link.appendChild(make('text', { class: 'tile-label', x, y: y + label.centres[i], style: 'font-size:' + label.size + 'px' }, line)));
     bossLayer.appendChild(link);
   });
   if (window.onBossTilesDrawn) window.onBossTilesDrawn();
 }
 renderBossTiles({});
+if (document.fonts && document.fonts.load) document.fonts.load("22px 'RuneScape Plain 12'").then(() => renderBossTiles(lastPlaced)); // names are fitted using the real font
 
 // ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
 // Organisers can move, remove and re-add these (see map-edit.js), so they are drawn by this function.
