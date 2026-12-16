@@ -87,10 +87,17 @@
   ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
   defs.appendChild(fogFilter);
   fogLayer.setAttribute('filter', 'url(#fog-grain)');
+  const tinted = (hex, amount = 0.13) => { // the fog grey with a little of a team colour mixed in
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return FOG_GREY;
+    const mix = (i) => { const a = parseInt(FOG_GREY.slice(1 + i * 2, 3 + i * 2), 16), b = parseInt(m[1].slice(i * 2, i * 2 + 2), 16); return Math.round(a + (b - a) * amount).toString(16).padStart(2, '0'); };
+    return '#' + mix(0) + mix(1) + mix(2);
+  };
   function cloud(f, organiser) { // (the name is kept from when the fog was clouds)
     const { x, y } = hexAt(f.col, f.row);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
-    g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: FOG_GREY, stroke: FOG_GREY, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+    const tint = organiser ? tinted(colourOf(f.team)) : FOG_GREY; // in a team viewer the mist is faintly the team's colour, so you can tell which view you are in
+    g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: tint, stroke: tint, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
     if (organiser) g.setAttribute('opacity', '0.92'); // organisers can still see what is under it
     return g;
   }
