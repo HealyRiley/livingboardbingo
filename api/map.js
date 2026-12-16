@@ -4,7 +4,7 @@
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, setHome {team,col,row}, delHome {team},
 //          addFog {col,row,team}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
-// Fog is only sent to the team it hides from (and to organisers). Visitors who aren't on a team get every
+// Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
 const crypto = require('crypto');
 const { redis } = require('./_redis');
@@ -27,13 +27,15 @@ async function load() {
 // What this visitor is allowed to see
 async function viewFor(map, req, isOrganiser) {
   let fog = map.fog;
+  let lines = map.lines;
   if (!isOrganiser) {
     const session = await getSession(req).catch(() => null);
     const entry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
     const team = entry ? JSON.parse(entry).team : null;
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
+    lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, fog, lines: map.lines };
+  return { tiles: map.tiles, homes: map.homes, fog, lines };
 }
 
 module.exports = async function handler(req, res) {

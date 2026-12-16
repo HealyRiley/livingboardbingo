@@ -2,7 +2,7 @@
 //   - blank tiles, snapped to the hexagon grid (everyone sees them)
 //   - fog of war, set for one team at a time (only that team is blocked from seeing the tile)
 //   - moved / removed / re-added team tiles (everyone sees them)
-//   - thick straight lines in a team's colour (everyone sees them)
+//   - thick straight lines in a team's colour (only that team sees them)
 // The side panel is only shown to organisers. Everything is saved on the server (api/map.js).
 (() => {
   const TEAM_IDS = ['1', '2', '3', '4'];
@@ -90,7 +90,8 @@
     });
 
     lineLayer.textContent = '';
-    map.lines.forEach((l) => {
+    const shownLines = organiser && viewing() ? map.lines.filter((l) => l.team === viewing()) : map.lines; // in a team viewer, only that team's lines
+    shownLines.forEach((l) => {
       const g = make('g', { 'data-kind': 'line', 'data-id': l.id });
       g.appendChild(make('line', { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: colourOf(l.team), 'stroke-width': LINE_WIDTH, 'stroke-linecap': 'round', opacity: 0.95, 'pointer-events': 'none' }));
       g.appendChild(make('line', { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: 'transparent', 'stroke-width': 26, 'stroke-linecap': 'round', 'pointer-events': organiser ? 'stroke' : 'none' }));
