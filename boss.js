@@ -291,7 +291,6 @@ if (boss) {
     const options = mine.filter((c) => mayAct(c.team)).map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
     const removable = mine.filter((c) => mayAct(c.team));
     if (removable.length > 1) options.push(['Remove all colours', async () => { for (const c of removable) await removeClaim(item, c.team); }]);
-    if (!removable.length) options.push(['No colour to remove', () => {}]);
     if (me.isOrganiser) options.push([hidden.has(bossId + ':' + item) ? 'Reveal this drop' : 'Hide this drop', () => setHidden(item, !hidden.has(bossId + ':' + item))]);
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {

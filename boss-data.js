@@ -13,7 +13,7 @@ const BOSSES = {
       ["Beef", "Beef.png"],
       ["Mooleta", "Mooleta.png"],
       ["Bottomless milk bucket", "Bottomless_milk_bucket_(empty).png"],
-      ["Cow slippers", "Cow_slippers.png"],
+      ["Cow slippers", "Cow_slippers_(1).png"],
     ],
   },
   'wintertodt': {
@@ -49,7 +49,7 @@ const BOSSES = {
       ["Tackle box", "Tackle_box.png"],
       ["Fish barrel", "Fish_barrel.png"],
       ["Dragon harpoon", "Dragon_harpoon.png"],
-      ["Spirit flakes", "Spirit_flakes.png"],
+      ["Spirit flakes", "Spirit_flakes_9.png"],
     ],
   },
   'barrows': {
@@ -81,15 +81,22 @@ const BOSSES = {
       ["Verac's brassard", "Verac%27s_brassard.png"],
       ["Verac's plateskirt", "Verac%27s_plateskirt.png"],
       ["Verac's flail", "Verac%27s_flail.png"],
-      ["Bolt rack", "Bolt_rack.png"],
+      ["Bolt rack", "Bolt_rack_5.png"],
     ],
   },
-  'obor-bryophyta': {
-    name: "Obor & Bryophyta",
+  'obor': {
+    name: "Obor",
     tier: 'Easy',
     tileImage: "Obor_icon_(mobile).png", // the picture shown on the board tile
     items: [
       ["Hill giant club", "Hill_giant_club.png"],
+    ],
+  },
+  'bryophyta': {
+    name: "Bryophyta",
+    tier: 'Easy',
+    tileImage: "Bryophyta_icon_(mobile).png", // the picture shown on the board tile
+    items: [
       ["Bryophyta's essence", "Bryophyta%27s_essence.png"],
     ],
   },
@@ -142,7 +149,7 @@ const BOSSES = {
       ["Tome of Earth", "Tome_of_Earth_(empty).png"],
       ["Soiled page", "Soiled_page.png"],
       ["Hueycoatl hide", "Hueycoatl_hide.png"],
-      ["Huasca seed", "Huasca_seed.png"],
+      ["Huasca seed", "Huasca_seed_5.png"],
     ],
   },
   'hespori': {
@@ -151,9 +158,9 @@ const BOSSES = {
     tileImage: "Hespori_icon_(mobile).png", // the picture shown on the board tile
     items: [
       ["Bottomless compost bucket", "Bottomless_compost_bucket.png"],
-      ["Iasor seed", "Iasor_seed.png"],
-      ["Kronos seed", "Kronos_seed.png"],
-      ["Attas seed", "Attas_seed.png"],
+      ["Iasor seed", "Iasor_seed_5.png"],
+      ["Kronos seed", "Kronos_seed_5.png"],
+      ["Attas seed", "Attas_seed_5.png"],
     ],
   },
   'giant-mole': {
@@ -278,7 +285,7 @@ const BOSSES = {
       ["Blood Moon tassets", "Blood_Moon_tassets.png"],
       ["Blood Moon helm", "Blood_Moon_helm.png"],
       ["Dual macuahuitl", "Dual_macuahuitl.png"],
-      ["Atlatl dart", "Atlatl_dart.png"],
+      ["Atlatl dart", "Atlatl_dart_5.png"],
     ],
   },
   'the-mad-angel': {
@@ -601,7 +608,7 @@ const BOSSES = {
       ["Ancient icon", "Ancient_icon.png"],
       ["Charged ice", "Charged_ice.png"],
       ["Frozen cache", "Frozen_cache.png"],
-      ["Ancient essence", "Ancient_essence.png"],
+      ["Ancient essence", "Ancient_essence_500.png"],
     ],
   },
   'duke-sucellus': {
@@ -746,7 +753,7 @@ const BOSSES = {
     items: [
       ["Yami", "Yami.png"],
       ["Chasm teleport scroll", "Chasm_teleport_scroll.png"],
-      ["Oathplate shards", "Oathplate_shards.png"],
+      ["Oathplate shards", "Oathplate_shards_20.png"],
       ["Oathplate helm", "Oathplate_helm.png"],
       ["Oathplate chest", "Oathplate_chest.png"],
       ["Oathplate legs", "Oathplate_legs.png"],
@@ -857,7 +864,7 @@ const BOSSES = {
       ["Avernic treads", "Avernic_treads.png"],
       ["Eye of Ayak", "Eye_of_Ayak_(uncharged).png"],
       ["Mokhaiotl cloth", "Mokhaiotl_cloth.png"],
-      ["Mokhaiotl waystone", "Mokhaiotl_waystone.png"],
+      ["Mokhaiotl waystone", "Mokhaiotl_waystone_5.png"],
       ["Demon tear", "Demon_tear.png"],
     ],
   },
@@ -921,7 +928,7 @@ const BOSSES = {
       ["Sunfire fanatic helm", "Sunfire_fanatic_helm.png"],
       ["Echo crystal", "Echo_crystal.png"],
       ["Tonalztics of Ralos", "Tonalztics_of_Ralos_(uncharged).png"],
-      ["Sunfire splinters", "Sunfire_splinters.png"],
+      ["Sunfire splinters", "Sunfire_splinters_4.png"],
       ["Uncut onyx", "Uncut_onyx.png"],
     ],
   },
