@@ -125,17 +125,27 @@
   }
 
   // ---------- talking to the server ----------
+  // The board is drawn once, when both the map and who you are have arrived, so the default Zulrah and Vorkath tiles never flash up first
+  let mapArrived = false;
+  let meArrived = false;
+  function reveal() {
+    if (!mapArrived || !meArrived) return;
+    render();
+    layout();
+    bossLayer.style.visibility = homeLayer.style.visibility = '';
+  }
   async function load() {
     try {
       const response = await fetch('/api/map', { cache: 'no-store' });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error('map');
       const data = await response.json();
       const key = JSON.stringify(data);
       if (key === load.last) return;
       load.last = key;
       map = data;
-      render();
+      if (mapArrived && meArrived) render();
     } catch (e) { /* try again next time */ }
+    if (!mapArrived) { mapArrived = true; reveal(); }
   }
 
   let noteTimer;
@@ -543,16 +553,17 @@
     } else { bossButton.style.left = bossButton.style.top = ''; }
   }
   window.addEventListener('resize', layout);
-  document.addEventListener('viewteamchange', () => { render(); layout(); });
+  document.addEventListener('viewteamchange', () => { if (mapArrived && meArrived) { render(); layout(); } });
   window.whoAmI.then((who) => {
     me = who;
     panel.hidden = !me.isOrganiser;
     bossButton.hidden = !me.isOrganiser;
-    render();
-    layout();
+    meArrived = true;
+    reveal();
     setTimeout(layout, 600); // once the viewer buttons are in place
-    load();
   });
+  bossLayer.style.visibility = homeLayer.style.visibility = 'hidden';
+  load(); // start fetching the map straight away, alongside the login check
   setInterval(() => { if (!document.hidden && !dragKind && !drawing && !movingHome) load(); }, 15000);
   void blankItem;
 })();
