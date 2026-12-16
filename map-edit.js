@@ -65,15 +65,17 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  const CLOUDS = [ // five looks, loosely after the classic cartoon cloud sheet: [x, y, radius] for each puff
-    { puffs: [[-34, 6, 18], [-14, -6, 22], [10, -10, 24], [32, 2, 20], [-22, 14, 17], [4, 16, 20], [26, 14, 16]] },
-    { puffs: [[14, -14, 28], [-16, 0, 22], [-36, 10, 14], [36, 6, 20], [-4, 14, 20], [22, 18, 16]] },
-    { puffs: [[-36, 8, 16], [-18, -2, 20], [4, -6, 22], [28, 0, 20], [44, 10, 13], [-8, 14, 18], [18, 14, 17]] },
-    { puffs: [[-22, -4, 22], [14, -12, 26], [40, 6, 16], [-40, 10, 14], [-6, 14, 20], [22, 16, 17]] },
-    { puffs: [[0, -12, 26], [-26, -2, 20], [26, 0, 20], [-42, 10, 13], [42, 10, 13], [-14, 14, 18], [14, 14, 18]] },
+  const CLOUDS = [ // five different silhouettes, each about a hexagon wide and tall: [x, y, radius] for each puff
+    { puffs: [[-40, 8, 15], [-22, 0, 19], [0, -2, 22], [24, 2, 20], [44, 8, 14], [-8, 14, 16], [14, 14, 16]] }, // long and flat
+    { puffs: [[-24, -14, 26], [6, -2, 20], [32, 8, 17], [-40, 8, 14], [-12, 16, 18], [14, 18, 15]] }, // big hump on the left
+    { puffs: [[22, -14, 26], [-8, 0, 20], [-34, 10, 16], [44, 10, 12], [4, 16, 18], [-18, 20, 13]] }, // big hump on the right
+    { puffs: [[-26, -10, 21], [24, -12, 23], [0, 2, 18], [-44, 10, 12], [46, 10, 12], [-12, 16, 16], [14, 16, 16]] }, // twin humps
+    { puffs: [[0, -4, 28], [-30, 10, 17], [30, 10, 17], [-14, 20, 15], [14, 20, 15], [-10, -24, 14], [16, -18, 14]] }, // round and compact
   ];
+  // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
+  const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.1, STRETCH_Y = 1.25; // each cloud is about one hexagon wide and tall
+  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.15, STRETCH_Y = 1.3; // each cloud is about one hexagon wide and tall
   function cloudPixels(style) {
     const key = style % CLOUDS.length;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
@@ -105,7 +107,8 @@
     const px = cloudPixels(f.style || 0);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
     const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
-    const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
+    const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
+    const body = make('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + flip + ' 1)' });
     [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
@@ -142,7 +145,7 @@
     if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, every tile is under fog; team tiles get no cloud of their own, only the edges that neighbouring clouds overlap
       const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
       shown.length = 0;
-      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
+      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: scramble(col, row) % CLOUDS.length, col, row }));
     }
     shown.forEach((f) => {
       const g = cloud(f, organiser);
