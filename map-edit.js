@@ -65,63 +65,38 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  // Round, puffy cloud looks. Each has a solid core wide enough to cover a whole hexagon (the centre-to-corner distance is SIZE), a ring of bumps round the rim, and a few bumps inside for shading.
-  const ring = (count, turn, puffR, dist, wobble) => Array.from({ length: count }, (_, i) => {
-    const angle = (turn + (360 / count) * i) * Math.PI / 180, r = puffR + (i % 2 ? wobble : 0), d = dist - (i % 2 ? wobble / 2 : 0);
-    return [Math.round(Math.cos(angle) * d), Math.round(Math.sin(angle) * d), r];
-  });
-  const CLOUDS = [ // four looks after the pixel cloud sheet: two curly "scroll" clouds and two puffy ones with a curl or two
-    { puffs: [[0, 0, 49], ...ring(7, 15, 16, 41, 0), [-18, -6, 20], [16, -10, 18], [2, 16, 18]], swirls: [[-16, -8, 22, 1, 0.55], [18, 4, 20, -1, 0.05]] },
-    { puffs: [[0, 0, 49], ...ring(5, 70, 18, 40, 3), [-14, 4, 21], [14, -8, 19]], swirls: [[-4, -10, 23, -1, 0.3], [16, 12, 17, 1, 0.8]] },
-    { puffs: [[0, 0, 49], ...ring(8, 0, 14, 43, 4), [-8, -12, 22], [16, 10, 16], [-18, 12, 14]], swirls: [[8, 0, 20, 1, 0.45]] },
-    { puffs: [[0, 0, 49], ...ring(9, 10, 14, 43, 0), [0, -6, 24], [-20, 10, 12], [20, 14, 12]], swirls: [[-6, 4, 20, -1, 0.9]] },
-  ];
+  const CLOUDS = CLOUD_SPRITES; // the four pixel clouds traced from the reference sheet (cloud-sprites.js)
   // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
   const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
-  // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 1, STRETCH_Y = 1; // each cloud is about one hexagon wide and tall
-  function cloudPixels(style, PX = PX0) {
-    const look = style % CLOUDS.length, key = look + '@' + PX;
-    if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
-    const { puffs, swirls } = CLOUDS[look];
-    const curl = new Set(); // grid cells along each little spiral (the curls inside the clouds)
-    (swirls || []).forEach(([sx, sy, sr, dir, rot]) => {
-      for (let i = 0; i <= 160; i++) {
-        const t = i / 160, ang = (rot + dir * t * 1.25) * Math.PI * 2, rad = sr * (1 - 0.8 * t);
-        curl.add(Math.floor((sx + Math.cos(ang) * rad) / PX) + ',' + Math.floor((sy + Math.sin(ang) * rad) / PX));
-      }
-    });
-    const inside = (cx, cy, grow, dx, dy, shrink) => puffs.some(([px, py, r]) => {
-      const rr = Math.max(r * 0.3, r - shrink * (r > 45 ? 2.2 : 0.55)); // the big core is shrunk more, so the bumps stand out
-      const ex = (cx - (px + dx) * STRETCH_X) / (rr * STRETCH_X + grow), ey = (cy - (py + dy) * STRETCH_Y) / (rr * STRETCH_Y + grow);
-      return ex * ex + ey * ey <= 1;
-    });
+  // Each pixel cloud is drawn stretched to cover about one hexagon (CLOUD_W by CLOUD_H, centred), as one path per colour
+  const CLOUD_W = 130, CLOUD_H = 106, CLOUD_CELLS = {};
+  function cloudPixels(style) {
+    const look = style % CLOUDS.length;
+    if (CLOUD_CELLS[look]) return CLOUD_CELLS[look];
+    const rows = CLOUDS[look], w = rows[0].length, h = rows.length, kx = CLOUD_W / w, ky = CLOUD_H / h;
+    const names = { e: 'edge', s: 'shade', m: 'mid', l: 'light' };
     const layers = { edge: '', shade: '', mid: '', light: '', curl: '' };
-    for (let gy = -Math.ceil(76 / PX); gy < Math.ceil(76 / PX); gy++) {
-      const runs = { edge: null, shade: null, mid: null, light: null, curl: null };
-      const flush = (name, row) => { const r = runs[name]; if (r) layers[name] += 'M' + r.x + ' ' + row + 'h' + r.w + 'v' + PX + 'h-' + r.w + 'z'; runs[name] = null; };
-      for (let gx = -Math.ceil(92 / PX); gx <= Math.ceil(92 / PX); gx++) {
-        const cx = gx * PX + PX / 2, cy = gy * PX + PX / 2;
-        let name = null;
-        if (inside(cx, cy, 0, 0, 0, 0)) name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
-        else if (inside(cx, cy, PX * 0.95, 0, 0, 0)) name = 'edge';
-        if (name && name !== 'edge' && curl.has(gx + ',' + gy)) name = 'curl';
-        for (const n of ['edge', 'shade', 'mid', 'light', 'curl']) {
-          if (n === name) { if (runs[n]) runs[n].w += PX; else runs[n] = { x: gx * PX, w: PX }; } else flush(n, gy * PX);
-        }
+    const f = (n) => +n.toFixed(2);
+    rows.forEach((row, y) => {
+      let x = 0;
+      while (x < w) {
+        const ch = row[x];
+        let end = x;
+        while (end + 1 < w && row[end + 1] === ch) end++;
+        if (names[ch]) layers[names[ch]] += 'M' + f(x * kx - CLOUD_W / 2) + ' ' + f(y * ky - CLOUD_H / 2) + 'h' + f((end - x + 1) * kx + 0.3) + 'v' + f(ky + 0.3) + 'h-' + f((end - x + 1) * kx + 0.3) + 'z';
+        x = end + 1;
       }
-      for (const n of ['edge', 'shade', 'mid', 'light', 'curl']) flush(n, gy * PX);
-    }
-    return (CLOUD_CELLS[key] = layers);
+    });
+    return (CLOUD_CELLS[look] = layers);
   }
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
-    const px = cloudPixels(f.style || 0, PX0);
+    const px = cloudPixels(f.style || 0);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
-    const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
+    const edge = organiser ? colourOf(f.team) : '#9a9488'; // organisers get a team-coloured outline
     const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + flip + ' 1)' });
-    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6'], ['curl', '#c2b28a']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
+    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6'], ['curl', '#9a9488']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
@@ -467,7 +442,7 @@
   note.className = 'map-note';
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
   const cloudIcon = () => { // a small pixel-art cloud, the same look as the fog on the board
-    const px = cloudPixels(1, 8);
+    const px = cloudPixels(0);
     return '<svg viewBox="-80 -64 160 128" width="44" height="36" shape-rendering="crispEdges">' + [['edge', '#b8a77e'], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].map(([n, c]) => '<path d="' + px[n] + '" fill="' + c + '"/>').join('') + '</svg>';
   };
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
