@@ -108,7 +108,6 @@ const R = SIZE - GAP; // a tile's corner radius as drawn
 const HALF_HEIGHT = (R * Math.sqrt(3)) / 2;
 const measure = document.createElement('canvas').getContext('2d');
 const textWidth = (text, size) => { measure.font = size + "px 'RuneScape Plain 12', Arial, sans-serif"; return measure.measureText(text).width; };
-const BAND_CENTRE = { 1: 14, 2: 12, 3: 9 }; // how far below the tile's centre the middle of the dark band sits, by number of lines
 function splits(words, n) { // every way of cutting the words into n runs of neighbouring words
   if (n === 1) return [[words.join(' ')]];
   const out = [];
@@ -120,26 +119,31 @@ function layoutLabel(name) {
   for (const size of [22, 20, 18, 16, 14, 13, 12, 11]) {
     const lineHeight = size + 2;
     for (let n = 1; n <= Math.min(3, words.length); n++) {
+      if ((n === 2 && size > 16) || (n === 3 && size > 13)) continue; // lines of text stay smaller than a single line, as before
+      if (n === 1 && size < 14 && words.length > 1) continue; // rather split a long name than make it tiny
       const blockHeight = n * lineHeight;
-      const centre = BAND_CENTRE[n];
-      const fits = (lines) => lines.every((line, i) => {
-        const lineCentre = centre - blockHeight / 2 + lineHeight * (i + 0.5);
-        const reach = Math.abs(lineCentre) + size / 2; // the edge of the letters furthest from the tile's centre
-        return reach <= HALF_HEIGHT - 1 && textWidth(line, size) <= 2 * (R - reach / Math.sqrt(3)) - 6;
-      });
-      const found = splits(words, n).find(fits);
-      if (found) {
-        return {
-          size,
-          lines: found,
-          bandTop: centre - blockHeight / 2 - 4,
-          bandHeight: blockHeight + 8,
-          centres: found.map((_, i) => centre - blockHeight / 2 + lineHeight * (i + 0.5)),
-        };
+      for (const lift of [0, 4, 8, 12, 16]) { // the words sit at the bottom of the hexagon, a little higher only if they need the room
+        const centre = HALF_HEIGHT - (blockHeight + 8) / 2 - lift;
+        const fits = (lines) => lines.every((line, i) => {
+          const lineCentre = centre - blockHeight / 2 + lineHeight * (i + 0.5);
+          const reach = Math.abs(lineCentre) + size / 2; // the edge of the letters furthest from the tile's centre
+          return reach <= HALF_HEIGHT - 2 && textWidth(line, size) <= 2 * (R - reach / Math.sqrt(3)) - 6;
+        });
+        const found = splits(words, n).find(fits);
+        if (found) {
+          const bandTop = centre - blockHeight / 2 - 4;
+          return {
+            size,
+            lines: found,
+            bandTop,
+            bandHeight: HALF_HEIGHT + 4 - bandTop, // the dark band runs down to the bottom edge of the hexagon
+            centres: found.map((_, i) => centre - blockHeight / 2 + lineHeight * (i + 0.5)),
+          };
+        }
       }
     }
   }
-  return { size: 11, lines: [name], bandTop: 6, bandHeight: 30, centres: [21] };
+  return { size: 11, lines: [name], bandTop: 14, bandHeight: HALF_HEIGHT - 10, centres: [26] };
 }
 let lastPlaced = {};
 function renderBossTiles(placed) {
