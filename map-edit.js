@@ -19,6 +19,8 @@
   const tileLayer = layer('extra-tiles');
   const lineLayer = layer('drawn-lines');
   const fogLayer = layer('fog-layer');
+  const fogLines = layer('fog-lines'); // faint tile borders showing through the mist
+  fogLines.setAttribute('pointer-events', 'none');
   const overlay = layer('editor-overlay');
   overlay.setAttribute('pointer-events', 'none');
 
@@ -66,7 +68,7 @@
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
   // Fog of war: a solid grey hexagon the size of its tile. One filter on the whole fog layer roughens and blurs the outer edge and adds grain, so touching tiles merge into one mass.
-  const FOG_GREY = '#a3a6aa';
+  const FOG_GREY = '#d9dbde';
   const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: -400, y: -400, width: 3600, height: 3200, 'color-interpolation-filters': 'sRGB' });
   [ // a drifting mist: wobbly soft edges, a little grain, and slow patches of thicker and thinner fog (never thin enough to see through)
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.055', numOctaves: '3', seed: '4', result: 'wobble' }],
@@ -134,6 +136,19 @@
       defs.appendChild(hole);
       fogLayer.setAttribute('mask', 'url(#fog-hole)');
     } else fogLayer.removeAttribute('mask');
+    // faint borders between fogged tiles (only where the neighbour is fogged too), so the tile layout still shows through the mist; what is on the tiles stays hidden
+    fogLines.textContent = '';
+    const at = new Set(shown.map((f) => { const c = hexAt(f.col, f.row); return Math.round(c.x) + ',' + Math.round(c.y); }));
+    shown.forEach((f) => {
+      const { x, y } = hexAt(f.col, f.row);
+      const R = SIZE - GAP, step = Math.sqrt(3) * SIZE;
+      for (let i = 0; i < 6; i++) {
+        const mid = (60 * i + 30) * Math.PI / 180;
+        if (!at.has(Math.round(x + Math.cos(mid) * step) + ',' + Math.round(y + Math.sin(mid) * step))) continue;
+        const a = (60 * i) * Math.PI / 180, b = (60 * (i + 1)) * Math.PI / 180;
+        fogLines.appendChild(make('line', { x1: x + Math.cos(a) * R, y1: y + Math.sin(a) * R, x2: x + Math.cos(b) * R, y2: y + Math.sin(b) * R, stroke: '#8f9397', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: 0.4 }));
+      }
+    });
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
