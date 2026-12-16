@@ -58,20 +58,27 @@
   // ---------- drawing the extras ----------
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
+  // A puffy white cartoon cloud with swirls and a little face. It is bigger than the hexagon, so it spills over the edges a bit.
+  const PUFFS = [[0, 0, 31], [-30, 4, 24], [30, 4, 24], [-16, -20, 22], [17, -22, 22], [-23, 20, 20], [23, 20, 20], [0, 25, 22]];
   function cloud(f, organiser) {
-    const { x, y, points } = hexAt(f.col, f.row);
+    const { x, y } = hexAt(f.col, f.row);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
-    const clip = make('clipPath', { id: 'fogclip-' + f.id });
-    clip.appendChild(make('polygon', { points }));
-    g.appendChild(clip);
-    const inside = make('g', { 'clip-path': 'url(#fogclip-' + f.id + ')' });
-    inside.appendChild(make('polygon', { points, fill: '#8e9bad' }));
-    [[-14, 6, 17], [11, 9, 18], [-3, -9, 18], [19, -7, 13], [-23, -5, 13], [2, 18, 13], [-16, 19, 11], [22, 14, 11]].forEach(([dx, dy, r], i) => {
-      inside.appendChild(make('circle', { cx: x + dx, cy: y + dy, r, fill: i % 2 ? '#e3e9f1' : '#f4f7fb' }));
-    });
-    g.appendChild(inside);
-    g.appendChild(make('polygon', { points, fill: 'none', stroke: organiser ? colourOf(f.team) : '#c9d2de', 'stroke-width': organiser ? 4 : 2, 'stroke-dasharray': organiser ? '8 5' : 'none', 'stroke-linejoin': 'round' }));
-    if (organiser) g.setAttribute('opacity', '0.6'); // organisers can still see what is under it
+    const edge = organiser ? colourOf(f.team) : '#a9b8d0'; // organisers get a team-coloured outline
+    g.appendChild(make('ellipse', { cx: x, cy: y + 44, rx: 46, ry: 7, fill: 'rgba(0, 0, 0, .22)' })); // soft shadow under it
+    PUFFS.forEach(([dx, dy, r]) => g.appendChild(make('circle', { cx: x + dx, cy: y + dy, r: r + 4, fill: edge })));
+    PUFFS.forEach(([dx, dy, r]) => g.appendChild(make('circle', { cx: x + dx, cy: y + dy, r, fill: '#ffffff' })));
+    // shading along the bottom, and the swirls
+    g.appendChild(make('path', { d: 'M' + (x - 38) + ' ' + (y + 22) + ' Q' + x + ' ' + (y + 52) + ' ' + (x + 38) + ' ' + (y + 22), fill: 'none', stroke: '#e3ebf7', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+    const swirl = (cx, cy, flip) => make('path', { d: 'M' + cx + ' ' + cy + ' q' + (6 * flip) + ' -9 ' + (13 * flip) + ' -3 q' + (6 * flip) + ' 7 ' + (-1 * flip) + ' 11 q' + (-6 * flip) + ' 3 ' + (-7 * flip) + ' -3', fill: 'none', stroke: '#b4c3dc', 'stroke-width': 3, 'stroke-linecap': 'round' });
+    g.appendChild(swirl(x - 40, y - 4, 1));
+    g.appendChild(swirl(x + 40, y - 4, -1));
+    // the face
+    g.appendChild(make('circle', { cx: x - 9, cy: y + 4, r: 3, fill: '#4a5568' }));
+    g.appendChild(make('circle', { cx: x + 9, cy: y + 4, r: 3, fill: '#4a5568' }));
+    g.appendChild(make('path', { d: 'M' + (x - 4) + ' ' + (y + 10) + ' q4 5 8 0', fill: 'none', stroke: '#4a5568', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+    g.appendChild(make('ellipse', { cx: x - 17, cy: y + 11, rx: 5, ry: 3, fill: '#ffb3c1', opacity: 0.7 }));
+    g.appendChild(make('ellipse', { cx: x + 17, cy: y + 11, rx: 5, ry: 3, fill: '#ffb3c1', opacity: 0.7 }));
+    if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
   }
 
@@ -303,7 +310,7 @@
   const note = document.createElement('p');
   note.className = 'map-note';
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-  const cloudIcon = (stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="#8e9bad" stroke="' + stroke + '" stroke-width="2.5" stroke-dasharray="5 3"/><g fill="#eef2f8"><circle cx="15" cy="19" r="7"/><circle cx="25" cy="20" r="7"/><circle cx="20" cy="14" r="7"/></g></svg>';
+  const cloudIcon = (stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><g fill="' + stroke + '"><circle cx="20" cy="18" r="11"/><circle cx="10" cy="20" r="9"/><circle cx="30" cy="20" r="9"/><circle cx="15" cy="12" r="8"/><circle cx="26" cy="11" r="8"/></g><g fill="#fff"><circle cx="20" cy="18" r="9"/><circle cx="10" cy="20" r="7"/><circle cx="30" cy="20" r="7"/><circle cx="15" cy="12" r="6"/><circle cx="26" cy="11" r="6"/></g><circle cx="16" cy="19" r="1.4" fill="#4a5568"/><circle cx="24" cy="19" r="1.4" fill="#4a5568"/></svg>';
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
   const eraserIcon = '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M5 22 L18 7 L33 18 L22 31 L10 31 Z" fill="#f0a8b8" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M13 16 L26 26" stroke="#000" stroke-width="2"/></svg>';
 
@@ -361,7 +368,7 @@
     const colour = team ? colourOf(team) : '#8f8f8f';
     drawItem.querySelector('path').setAttribute('fill', colour);
     fogItem.classList.toggle('off', !team);
-    fogItem.querySelector('polygon').setAttribute('stroke', team ? colour : '#fff');
+    fogItem.querySelectorAll('g')[0].setAttribute('fill', team ? colour : '#a9b8d0');
   }
 
   // ---------- start ----------
