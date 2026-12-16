@@ -82,7 +82,10 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
     weekday: dayDate(key).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' }),
     date: dayDate(key).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
   });
-  let openDay = null; // the folder that is open
+  let folderState = { custom: [], names: {}, dismissed: [], assign: {} }; // folders made by hand, renamed days, and pictures moved by hand
+  let openKey = null; // the folder that is open: 'c:<id>' or 'd:<day>'
+  let renameNext = null; // a folder that was just made starts out being renamed
+  let filed = new Set(); // ids of pictures that are inside a folder right now
 
   const safe = (text) => String(text).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
   async function downloadPicture(s) {
@@ -123,10 +126,75 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
     return button;
   }
 
-  function folderTile(day, list) {
-    const { weekday, date } = dayWords(day);
+  // The folders to show: the ones made by hand, then one per earlier day that has approved pictures
+  function buildFolders(submissions, today) {
+    const { custom, names, dismissed, assign } = folderState;
+    const used = new Set();
+    const out = custom.map((f) => {
+      const list = submissions.filter((s) => s.status === 'approved' && assign[s.id] === f.id);
+      list.forEach((s) => used.add(s.id));
+      return { key: 'c:' + f.id, id: f.id, name: f.name, list };
+    });
+    const byDay = new Map();
+    submissions.forEach((s) => {
+      const moved = assign[s.id];
+      if (s.status !== 'approved' || used.has(s.id) || moved === 'out' || custom.some((f) => f.id === moved)) return;
+      const day = dayKey(s.time);
+      if (day >= today || dismissed.includes(day)) return;
+      byDay.set(day, (byDay.get(day) || []).concat(s));
+      used.add(s.id);
+    });
+    [...byDay.keys()].sort().reverse().forEach((day) => out.push({ key: 'd:' + day, day, name: names[day] || null, list: byDay.get(day) }));
+    return { folders: out, used };
+  }
+  const folderTitle = (f) => f.name || (dayWords(f.day).weekday + ' ' + dayWords(f.day).date);
+
+  async function folderAction(body) {
+    try {
+      const response = await fetch('/api/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      folderState = data;
+      return data;
+    } catch (error) {
+      say(error.message, true);
+      return null;
+    } finally {
+      shown = '';
+      load(true);
+    }
+  }
+  const idOf = (f) => (f.id ? { id: f.id } : { day: f.day });
+  async function addFolder() {
+    const data = await folderAction({ action: 'addFolder', name: 'New folder' });
+    if (data) { const made = data.custom[data.custom.length - 1]; renameNext = 'c:' + made.id; openKey = null; shown = ''; load(); }
+  }
+  function startRename(f, label) {
+    const input = document.createElement('input');
+    input.className = 'folder-rename';
+    input.maxLength = 40;
+    input.value = f.name || (f.day ? folderTitle(f) : '');
+    label.textContent = '';
+    label.appendChild(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      const name = input.value.trim();
+      if (save && (name || f.day) && name !== (f.name || '')) folderAction({ action: 'renameFolder', ...idOf(f), name });
+      else { shown = ''; load(); }
+    };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+    input.addEventListener('blur', () => finish(true));
+    ['click', 'mousedown', 'contextmenu'].forEach((type) => input.addEventListener(type, (e) => e.stopPropagation()));
+  }
+
+  function folderTile(f) {
+    const { list } = f;
     const tile = document.createElement('div');
-    tile.className = 'folder' + (openDay === day ? ' open' : '');
+    tile.className = 'folder' + (openKey === f.key ? ' open' : '');
     tile.setAttribute('role', 'button');
     tile.tabIndex = 0;
     tile.title = list.length + (list.length === 1 ? ' picture' : ' pictures');
@@ -136,62 +204,84 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
     const count = document.createElement('span');
     count.className = 'folder-count';
     count.textContent = list.length;
-    icon.append(count, downloadButton('Download all ' + list.length + (list.length === 1 ? ' picture' : ' pictures') + ' from this day', () => downloadMany(list)));
+    icon.appendChild(count);
+    if (list.length) icon.appendChild(downloadButton('Download all ' + list.length + (list.length === 1 ? ' picture' : ' pictures') + ' in this folder', () => downloadMany(list)));
     const label = document.createElement('div');
     label.className = 'folder-label';
-    label.append(weekday, document.createElement('br'), date);
+    if (f.name) label.textContent = f.name;
+    else label.append(dayWords(f.day).weekday, document.createElement('br'), dayWords(f.day).date);
     tile.append(icon, label);
-    const toggle = () => { openDay = openDay === day ? null : day; shown = ''; load(); };
+    const toggle = () => { openKey = openKey === f.key ? null : f.key; shown = ''; load(); };
     tile.addEventListener('click', toggle);
     tile.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    tile.addEventListener('contextmenu', (e) => {
+      if (!me.isOrganiser) return; // everyone else gets their browser's normal menu
+      e.preventDefault();
+      e.stopPropagation();
+      showRows(e.clientX, e.clientY, [
+        ['Rename', () => startRename(f, label)],
+        [f.id ? 'Delete folder' : 'Delete folder (pictures go back in the box)', () => { if (openKey === f.key) openKey = null; folderAction({ action: 'deleteFolder', ...idOf(f) }); }],
+        ['Cancel', () => {}],
+      ]);
+    });
+    if (renameNext === f.key) { renameNext = null; setTimeout(() => startRename(f, label), 0); }
     return tile;
   }
-  function openFolder(day, list) {
-    const { weekday, date } = dayWords(day);
+  function openFolder(f) {
     const panel = document.createElement('div');
     panel.className = 'folder-open';
     const head = document.createElement('div');
     head.className = 'folder-open-head';
-    head.textContent = weekday + ' ' + date;
+    head.textContent = folderTitle(f);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'folder-close';
     close.textContent = 'Close folder';
-    close.addEventListener('click', () => { openDay = null; shown = ''; load(); });
+    close.addEventListener('click', () => { openKey = null; shown = ''; load(); });
     head.appendChild(close);
     const grid = document.createElement('div');
     grid.className = 'folder-grid';
-    list.forEach((s) => grid.appendChild(approvedTile(s)));
-    panel.append(head, grid);
+    f.list.forEach((s) => grid.appendChild(approvedTile(s)));
+    panel.appendChild(head);
+    if (f.list.length) panel.appendChild(grid);
+    else {
+      const empty = document.createElement('p');
+      empty.className = 'folder-empty';
+      empty.textContent = me.isOrganiser ? 'Nothing in here yet. Right click an approved picture and choose a folder to move it here.' : 'Nothing in here yet.';
+      panel.appendChild(empty);
+    }
     return panel;
   }
 
   // ---- The list ----
   async function load(fresh) {
     try {
-      const response = await fetch(listUrl + (fresh ? (listUrl.includes('?') ? '&' : '?') + 't=' + Date.now() : ''));
+      const [response, folderResponse] = await Promise.all([
+        fetch(listUrl + (fresh ? (listUrl.includes('?') ? '&' : '?') + 't=' + Date.now() : '')),
+        useFolders ? fetch('/api/folders?t=' + Date.now(), { cache: 'no-store' }).catch(() => null) : null,
+      ]);
+      if (folderResponse && folderResponse.ok) folderState = { custom: [], names: {}, dismissed: [], assign: {}, ...(await folderResponse.json().catch(() => ({}))) };
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       const today = dayKey(Date.now());
-      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview + me.reviewTeam + '|' + today + '|' + openDay;
       none.hidden = data.submissions.length > 0;
+      const { folders, used } = useFolders ? buildFolders(data.submissions, today) : { folders: [], used: new Set() };
+      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview + me.reviewTeam + me.isOrganiser + '|' + today + '|' + openKey + '|' + JSON.stringify(folderState);
       if (key === shown) return; // nothing changed, so leave the pictures alone
       shown = key;
       shots.textContent = '';
+      filed = used;
       // Approved pictures from earlier days are tucked into one folder per day (main page); anything still waiting stays out here until it is approved
-      const filed = (s) => useFolders && s.status === 'approved' && dayKey(s.time) < today;
-      const byDay = new Map();
-      data.submissions.filter(filed).forEach((s) => { const d = dayKey(s.time); byDay.set(d, (byDay.get(d) || []).concat(s)); });
-      if (byDay.size) {
-        const days = [...byDay.keys()].sort().reverse();
-        if (openDay && !byDay.has(openDay)) openDay = null;
+      if (folders.length) {
+        if (openKey && !folders.some((f) => f.key === openKey)) openKey = null;
         const row = document.createElement('div');
         row.className = 'folder-row';
-        days.forEach((d) => row.appendChild(folderTile(d, byDay.get(d))));
+        folders.forEach((f) => row.appendChild(folderTile(f)));
         shots.appendChild(row);
-        if (openDay) shots.appendChild(openFolder(openDay, byDay.get(openDay)));
+        const open = folders.find((f) => f.key === openKey);
+        if (open) shots.appendChild(openFolder(open));
       }
-      data.submissions.filter((s) => !filed(s)).forEach((s) => shots.appendChild(s.status === 'approved' ? approvedTile(s) : pendingTile(s)));
+      data.submissions.filter((s) => !used.has(s.id)).forEach((s) => shots.appendChild(s.status === 'approved' ? approvedTile(s) : pendingTile(s)));
     } catch (error) {
       say('Could not load submissions: ' + error.message, true);
     }
@@ -320,13 +410,13 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
     }, { passive: true });
     ['touchmove', 'touchend', 'touchcancel'].forEach((type) => box.addEventListener(type, () => clearTimeout(hold), { passive: true }));
   }
-  function showMenu(x, y, s) {
+  function showRows(x, y, rows) {
     menu.textContent = '';
     const title = document.createElement('div');
     title.className = 'menu-title';
     title.textContent = 'Choose Option';
     menu.appendChild(title);
-    [['Open', () => openViewer(s, s.status !== 'approved')], ['Delete', () => removePicture(s)], ['Cancel', () => {}]].forEach(([label, action]) => {
+    rows.forEach(([label, action]) => {
       const row = document.createElement('button');
       row.className = 'menu-row';
       row.textContent = label;
@@ -336,6 +426,24 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
     menu.hidden = false;
     menu.style.left = Math.max(0, Math.min(x, innerWidth - menu.offsetWidth)) + 'px';
     menu.style.top = Math.max(0, Math.min(y, innerHeight - menu.offsetHeight)) + 'px';
+  }
+  function showMenu(x, y, s) {
+    const rows = [['Open', () => openViewer(s, s.status !== 'approved')]];
+    if (useFolders && me.isOrganiser && s.status === 'approved') { // the admin and Event Coordinators can file pictures by hand
+      folderState.custom.filter((f) => folderState.assign[s.id] !== f.id).forEach((f) => rows.push(['Move to ' + f.name, () => folderAction({ action: 'moveSubmission', id: s.id, folder: f.id })]));
+      if (filed.has(s.id)) rows.push(['Take out of folder', () => folderAction({ action: 'moveSubmission', id: s.id, folder: 'out' })]);
+    }
+    rows.push(['Delete', () => removePicture(s)], ['Cancel', () => {}]);
+    showRows(x, y, rows);
+  }
+  // Right click the empty part of the Submissions box (main page): add a folder
+  if (useFolders) {
+    const area = shots.closest('section') || shots;
+    area.addEventListener('contextmenu', (e) => {
+      if (!me.isOrganiser || (e.target.closest && e.target.closest('.shot, .folder'))) return;
+      e.preventDefault();
+      showRows(e.clientX, e.clientY, [['Add folder', addFolder], ['Cancel', () => {}]]);
+    });
   }
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
   document.addEventListener('scroll', closeMenu, true);
