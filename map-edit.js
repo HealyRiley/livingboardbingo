@@ -167,6 +167,18 @@
         near.forEach((k) => { if (k > j && touching(b, part[k])) fogLayer.appendChild(make('polygon', { points: pointsOf([a.c, b.c, part[k].c]), ...baseFill })); });
       });
     });
+    // in a full cover the four team tiles stay clear: the clouds of their neighbours may only lap over their edges
+    defs.querySelectorAll('#fog-hole').forEach((m) => m.remove());
+    if (shown.some((f) => f.cover)) {
+      const hole = make('mask', { id: 'fog-hole', maskUnits: 'userSpaceOnUse', x: -3000, y: -3000, width: 9000, height: 9000 });
+      hole.appendChild(make('rect', { x: -3000, y: -3000, width: 9000, height: 9000, fill: '#fff' }));
+      TEAM_IDS.forEach((t, i) => {
+        const p = homePosition(i, map.homes);
+        if (p) { const { x, y } = hexAt(p.col, p.row); hole.appendChild(make('polygon', { points: corners(x, y, SIZE - 9), fill: '#000' })); }
+      });
+      defs.appendChild(hole);
+      fogLayer.setAttribute('mask', 'url(#fog-hole)');
+    } else fogLayer.removeAttribute('mask');
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
@@ -535,7 +547,6 @@
     drawItem.classList.toggle('off', !team); // line tools need a team viewer
     eraserItem.classList.toggle('off', !team);
     if (!team && (tool === 'draw' || tool === 'erase')) setTool(null);
-    fogItem.querySelectorAll('g')[0].setAttribute('fill', team ? colour : '#dccb9f');
   }
 
 
