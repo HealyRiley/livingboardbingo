@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
         break;
       case 'addFog':
         if (!TEAMS.includes(team) || !placed()) return bad('Bad team or position.');
-        if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, ...at });
+        if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(4), ...at }); // the look of the cloud is picked at random
         break;
       case 'delFog':
         map.fog = map.fog.filter((f) => f.id !== body.id);
