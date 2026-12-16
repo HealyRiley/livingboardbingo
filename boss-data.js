@@ -258,7 +258,7 @@ const BOSSES = {
     items: [
       ["Reward casket (elite)", "Reward_casket_(elite).png"],
       ["Reward casket (master)", "Reward_casket_(master).png"],
-      ["Ring of 3rd age", "Ring_of_3rd_Age_detail.png"],
+      ["Ring of 3rd age", "Ring_of_3rd_Age.png"],
     ],
   },
   'royal-titans': {
@@ -505,9 +505,9 @@ const BOSSES = {
   'alchemical-hydra': {
     name: "Alchemical Hydra",
     tier: 'Hard',
-    tileImage: "Ikkle_Hydra_(follower,_serpentine).png", // the picture shown on the board tile
+    tileImage: "Ikkle_Hydra_(serpentine).png", // the picture shown on the board tile
     items: [
-      ["Ikkle Hydra", "Ikkle_Hydra_(follower,_serpentine).png"],
+      ["Ikkle Hydra", "Ikkle_Hydra_(serpentine).png"],
       ["Hydra's claw", "Hydra%27s_claw.png"],
       ["Hydra tail", "Hydra_tail.png"],
       ["Hydra leather", "Hydra_leather.png"],
@@ -608,9 +608,9 @@ const BOSSES = {
   'phantom-muspah': {
     name: "Phantom Muspah",
     tier: 'Elite',
-    tileImage: "Muphin_(follower,_ranged).png", // the picture shown on the board tile
+    tileImage: "Muphin_(ranged).png", // the picture shown on the board tile
     items: [
-      ["Muphin", "Muphin_(follower,_ranged).png"],
+      ["Muphin", "Muphin_(ranged).png"],
       ["Venator shard", "Venator_shard.png"],
       ["Ancient icon", "Ancient_icon.png"],
       ["Charged ice", "Charged_ice.png"],
