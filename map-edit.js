@@ -405,8 +405,12 @@
   const closeMenu = () => { menu.hidden = true; };
   svg.addEventListener('contextmenu', (e) => {
     if (!me.isOrganiser) return; // everyone else gets the browser's normal menu
-    const el = e.target.closest && e.target.closest('[data-kind], .team-home');
+    let el = e.target.closest && e.target.closest('[data-kind], .team-home');
     if (!el) return;
+    if (el.getAttribute('data-kind') === 'fog') { // a line under the fog wins over the fog, so it can still be deleted
+      const line = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest && n.closest('[data-kind="line"]')).find(Boolean);
+      if (line) el = line;
+    }
     e.preventDefault();
     let title; let remove; const extra = [];
     if (el.classList.contains('team-home')) {
