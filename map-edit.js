@@ -66,16 +66,19 @@
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
   // Fog of war: a solid grey hexagon the size of its tile. One filter on the whole fog layer roughens and blurs the outer edge and adds grain, so touching tiles merge into one mass.
-  const FOG_GREY = '#8b8d90';
+  const FOG_GREY = '#a3a6aa';
   const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: -400, y: -400, width: 3600, height: 3200, 'color-interpolation-filters': 'sRGB' });
-  [
-    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.045', numOctaves: '3', seed: '4', result: 'wobble' }],
-    ['feDisplacementMap', { in: 'SourceGraphic', in2: 'wobble', scale: '16', xChannelSelector: 'R', yChannelSelector: 'G', result: 'rough' }],
-    ['feGaussianBlur', { in: 'rough', stdDeviation: '2.6', result: 'soft' }],
-    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.85', numOctaves: '2', seed: '9', result: 'grain' }],
-    ['feColorMatrix', { in: 'grain', type: 'matrix', values: '0.9 0 0 0 0.45  0.9 0 0 0 0.45  0.9 0 0 0 0.45  0 0 0 0 1', result: 'grey' }],
+  [ // a drifting mist: wobbly soft edges, a little grain, and slow patches of thicker and thinner fog (never thin enough to see through)
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.055', numOctaves: '3', seed: '4', result: 'wobble' }],
+    ['feDisplacementMap', { in: 'SourceGraphic', in2: 'wobble', scale: '46', xChannelSelector: 'R', yChannelSelector: 'G', result: 'rough' }],
+    ['feGaussianBlur', { in: 'rough', stdDeviation: '5', result: 'soft' }],
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.8', numOctaves: '2', seed: '9', result: 'grain' }],
+    ['feColorMatrix', { in: 'grain', type: 'matrix', values: '0.6 0 0 0 0.62  0.6 0 0 0 0.62  0.6 0 0 0 0.62  0 0 0 0 1', result: 'grey' }],
     ['feBlend', { in: 'grey', in2: 'soft', mode: 'multiply', result: 'speckled' }],
-    ['feComposite', { in: 'speckled', in2: 'soft', operator: 'in' }],
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.012 0.02', numOctaves: '2', seed: '2', result: 'patches' }],
+    ['feColorMatrix', { in: 'patches', type: 'matrix', values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.35 0 0 0 0.82', result: 'thickness' }],
+    ['feComposite', { in: 'speckled', in2: 'thickness', operator: 'arithmetic', k1: '1', k2: '0', k3: '0', k4: '0', result: 'misty' }],
+    ['feComposite', { in: 'misty', in2: 'soft', operator: 'in' }],
   ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
   defs.appendChild(fogFilter);
   fogLayer.setAttribute('filter', 'url(#fog-grain)');
