@@ -413,11 +413,27 @@
 
   // ---------- start ----------
   (document.querySelector('.board') || document.body).before(panel);
-  document.addEventListener('viewteamchange', render);
+  // On wide screens the panel sits in the gap left of the board, just under the team viewer buttons
+  function layout() {
+    const board = document.querySelector('.board');
+    const rect = board.getBoundingClientRect();
+    const gap = rect.left;
+    const fits = gap >= 150 + 24 && !panel.hidden;
+    panel.classList.toggle('floating', fits);
+    if (!fits) { panel.style.left = panel.style.top = ''; return; }
+    const buttons = document.querySelector('.viewer-buttons');
+    const below = buttons ? buttons.getBoundingClientRect().bottom + scrollY + 12 : 0;
+    panel.style.left = Math.round((gap - 150) / 2 + scrollX) + 'px'; // centred in the gap
+    panel.style.top = Math.round(Math.max(rect.top + scrollY, below)) + 'px';
+  }
+  window.addEventListener('resize', layout);
+  document.addEventListener('viewteamchange', () => { render(); layout(); });
   window.whoAmI.then((who) => {
     me = who;
     panel.hidden = !me.isOrganiser;
     render();
+    layout();
+    setTimeout(layout, 600); // once the viewer buttons are in place
     load();
   });
   setInterval(() => { if (!document.hidden && !dragKind && !drawing && !movingHome) load(); }, 15000);
