@@ -662,11 +662,15 @@
     // the big hexagon "Boss tiles" button sits in the gap on the right of the board
     const rightGap = document.documentElement.clientWidth - rect.right;
     const roomRight = rightGap >= 170 + 24 && !bossButton.hidden;
-    bossButton.classList.toggle('floating', roomRight);
+    bossButton.classList.toggle('floating', !bossButton.hidden); // always on the right of the map, never dropped to the bottom of the page
+    bossButton.classList.toggle('small', !roomRight);
     if (roomRight) {
       bossButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
       bossButton.style.top = top + 'px';
-    } else { bossButton.style.left = bossButton.style.top = ''; }
+    } else { // not enough room beside the map: a smaller button tucked into the map's top right corner
+      bossButton.style.left = Math.round(rect.right - 170 * 0.7 - 10 + scrollX) + 'px';
+      bossButton.style.top = Math.round(rect.top + scrollY + 10) + 'px';
+    }
   }
   window.addEventListener('resize', layout);
   document.addEventListener('teamjoined', () => { load.last = ''; load(); }); // fog is revealed once a team's password has been entered
