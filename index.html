@@ -38,6 +38,8 @@
   .account-button:hover { background: #7d7d7d; }
   .account-button.discord { background: #5865f2; border-color: #3b45a8; }
   .account-button.discord:hover { background: #6d78f5; }
+  /* In a team viewer the coloured bar takes the top 28px, so the title moves down to stay halfway between it and the board */
+  @media (min-width: 901px) { .viewing h1 { padding: 41px 0 23px; } }
   .top { position: absolute; top: 12px; right: 16px; left: 16px; display: flex; justify-content: flex-end; z-index: 5; }
   @media (max-width: 900px) { .top { position: static; min-height: 36px; margin: 12px 0 4px; } h1 { font-size: 48px; padding: 16px 0; } }
   /* Every submission, from all the boss pages (players post on the boss pages, not here) */
