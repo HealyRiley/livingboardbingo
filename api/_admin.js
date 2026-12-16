@@ -1,8 +1,7 @@
-// Who may approve, deny and delete pictures: you after logging in with the admin password
-// (the ADMIN_KEY setting in Vercel), or anyone logged in with Discord who is a clan moderator.
+// Who may approve, deny and delete pictures: the admin (password), Event Coordinators, and clan moderators for their own team only.
 const crypto = require('crypto');
 const { redis } = require('./_redis');
-const { canReview } = require('./_session');
+const { reviewScope } = require('./_session');
 
 const MAX_WRONG = 5; // wrong passwords allowed per 15 minutes, per visitor
 
@@ -23,10 +22,12 @@ async function checkPassword(given, req, res, setting = 'ADMIN_KEY') {
   return false;
 }
 
+// Returns what this person may review ('all', or their team number for a moderator); sends the error and returns null if nothing
 async function canModerate(req, res) {
-  if (await canReview(req)) return true;
+  const scope = await reviewScope(req);
+  if (scope) return scope;
   res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that. Try logging in again.' });
-  return false;
+  return null;
 }
 
 module.exports = { checkPassword, canModerate };

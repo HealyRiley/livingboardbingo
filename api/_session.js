@@ -82,20 +82,31 @@ async function endAdminSession(req, res) {
   res.setHeader('Set-Cookie', cookie(ADMIN_COOKIE, '', 0, req));
 }
 
-// Moderator or admin? Used to decide who may approve, deny and delete
-// Organisers: the website admin, Discord moderators, and Event Coordinators
+// Organisers: the website admin and Event Coordinators. They can do everything: approve any post,
+// shade tiles, move people between teams, and use the team viewers.
 async function canReview(req) {
-  if (await isAdminSession(req)) return true;
-  const session = await getSession(req).catch(() => null);
-  if (!session) return false;
-  if (session.isMod) return true;
-  const entry = await redis('HGET', 'lbb:roster', session.userId);
-  return Boolean(entry && JSON.parse(entry).team === 'coord');
+  return (await reviewScope(req)) === 'all';
 }
+
+// Which posts this person may approve, deny or delete:
+//   'all'  the admin and Event Coordinators
+//   '1'-'4' Discord moderators, but only posts from their own team
+//   null   nobody else (and moderators who haven't joined a team yet)
+async function reviewScope(req) {
+  if (await isAdminSession(req)) return 'all';
+  const session = await getSession(req).catch(() => null);
+  if (!session) return null;
+  const entry = await redis('HGET', 'lbb:roster', session.userId);
+  const team = entry ? JSON.parse(entry).team : null;
+  if (team === 'coord') return 'all';
+  if (session.isMod && ['1', '2', '3', '4'].includes(team)) return team;
+  return null;
+}
+const mayReview = (scope, team) => scope === 'all' || (Boolean(scope) && scope === String(team));
 
 // The ids of every moderator who has logged in (a Set)
 async function modIds() {
   return new Set(((await redis('HKEYS', 'lbb:mods').catch(() => [])) || []));
 }
 
-module.exports = { modIds, readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };
+module.exports = { reviewScope, mayReview, modIds, readCookie, cookie, createSession, getSession, endSession, createAdminSession, isAdminSession, endAdminSession, canReview };

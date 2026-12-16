@@ -89,5 +89,75 @@ window.whoAmI = (async () => {
     });
     box.append(form, open, error);
   }
+  // ---- Team viewers: the admin and Event Coordinators can look at the site as each team sees it ----
+  if (me.isOrganiser) setUpViewers();
   return me;
 })();
+
+function setUpViewers() {
+  const TEAM_COLOURS = { 1: '#e0513f', 2: '#4f8fe6', 3: '#4fb868', 4: '#a864cc' };
+  const style = document.createElement('style');
+  style.textContent = `
+    .viewer-buttons { position: absolute; top: 12px; left: 16px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .viewing .viewer-buttons, .viewing .top { top: 54px; }
+    .viewer-buttons button { font: inherit; font-size: 20px; padding: 5px 12px; background: #1b1b1b; border: 2px solid; cursor: pointer; white-space: nowrap; }
+    .viewer-buttons button:hover { filter: brightness(1.3); }
+    .viewer-buttons button.on { color: #000 !important; font-weight: bold; box-shadow: 0 0 0 3px #fff; }
+    .viewer-frame { position: fixed; inset: 0; z-index: 998; pointer-events: none; border: 10px solid var(--view); box-shadow: inset 0 0 40px var(--view); }
+    .viewer-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999; height: 40px; display: flex; align-items: center; justify-content: center; gap: 16px;
+      background: var(--view); color: #000; font-size: 24px; font-weight: bold; text-shadow: none; letter-spacing: 1px; }
+    .viewer-banner button { font: inherit; font-size: 18px; padding: 2px 12px; background: #000; color: #fff; border: 2px solid #fff; cursor: pointer; }
+    @media (max-width: 1250px) { .viewer-buttons { position: static; margin: 12px 0 4px; display: flex; flex-wrap: wrap; } .viewing .viewer-buttons { margin-top: 54px; } .viewing .top { top: auto; } }`;
+  document.head.appendChild(style);
+
+  const bar = document.createElement('div');
+  bar.className = 'viewer-buttons';
+  const buttons = {};
+  [1, 2, 3, 4].forEach((n) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Team ' + n + ' Viewer';
+    b.style.color = TEAM_COLOURS[n];
+    b.style.borderColor = TEAM_COLOURS[n];
+    b.addEventListener('click', () => choose(window.viewTeam === String(n) ? null : String(n)));
+    buttons[n] = b;
+    bar.appendChild(b);
+  });
+  document.body.prepend(bar);
+
+  const frame = document.createElement('div');
+  frame.className = 'viewer-frame';
+  const banner = document.createElement('div');
+  banner.className = 'viewer-banner';
+  const label = document.createElement('span');
+  const exit = document.createElement('button');
+  exit.textContent = 'Exit viewer';
+  exit.addEventListener('click', () => choose(null));
+  banner.append(label, exit);
+
+  // Other scripts can read window.viewTeam ('1'-'4', or null when you are looking as yourself)
+  // and listen for the 'viewteamchange' event.
+  function choose(team) {
+    window.viewTeam = team;
+    try { if (team) sessionStorage.setItem('lbb_view_team', team); else sessionStorage.removeItem('lbb_view_team'); } catch (e) { /* ignore */ }
+    document.body.classList.toggle('viewing', Boolean(team));
+    [1, 2, 3, 4].forEach((n) => {
+      const on = team === String(n);
+      buttons[n].classList.toggle('on', on);
+      buttons[n].style.background = on ? TEAM_COLOURS[n] : '#1b1b1b';
+    });
+    frame.remove();
+    banner.remove();
+    if (team) {
+      document.body.style.setProperty('--view', TEAM_COLOURS[team]);
+      frame.style.setProperty('--view', TEAM_COLOURS[team]);
+      banner.style.setProperty('--view', TEAM_COLOURS[team]);
+      label.textContent = 'VIEWING AS TEAM ' + team + ' - this is what Team ' + team + ' sees';
+      document.body.append(frame, banner);
+    }
+    document.dispatchEvent(new CustomEvent('viewteamchange', { detail: { team } }));
+  }
+  let saved = null;
+  try { saved = sessionStorage.getItem('lbb_view_team'); } catch (e) { /* ignore */ }
+  choose(['1', '2', '3', '4'].includes(saved) ? saved : null);
+}

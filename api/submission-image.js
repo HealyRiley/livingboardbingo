@@ -2,7 +2,7 @@
 //                             /api/submission-image?id=<id>&thumb=1  (a tiny preview, used blurred)
 // A picture still waiting for approval is only shown in full to moderators and the admin.
 const { redis } = require('./_redis');
-const { canReview } = require('./_session');
+const { reviewScope, mayReview } = require('./_session');
 
 module.exports = async function handler(req, res) {
   try {
@@ -14,8 +14,9 @@ module.exports = async function handler(req, res) {
       stored = await redis('GET', 'lbb:thumb:' + id);
     } else {
       const details = await redis('GET', 'lbb:sub:' + id); // missing for older pictures, which are approved
-      const pending = details && JSON.parse(details).status !== 'approved';
-      if (pending && !(await canReview(req))) {
+      const info = details ? JSON.parse(details) : null;
+      const pending = info && info.status !== 'approved';
+      if (pending && !mayReview(await reviewScope(req), info.team)) {
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(403).end();
       }

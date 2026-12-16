@@ -79,7 +79,7 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
       const response = await fetch(listUrl + (fresh ? (listUrl.includes('?') ? '&' : '?') + 't=' + Date.now() : ''));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview;
+      const key = data.submissions.map((s) => s.id + s.status).join() + '|' + me.canReview + me.reviewTeam;
       none.hidden = data.submissions.length > 0;
       if (key === shown) return; // nothing changed, so leave the pictures alone
       shown = key;
@@ -90,6 +90,8 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
     }
   }
   function refresh() { shown = ''; return load(true); }
+  // Moderators can only review posts from their own team; the admin and Event Coordinators review everything
+  const mayReview = (s) => Boolean(me.canReview) && (!me.reviewTeam || me.reviewTeam === s.team);
 
   const when = (time) => new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -174,7 +176,7 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
     img.alt = '';
     blur.appendChild(img);
     box.appendChild(blur);
-    if (me.canReview) {
+    if (mayReview(s)) {
       const view = document.createElement('button');
       view.className = 'pending-text view';
       view.textContent = 'Awaiting moderator approval'; // organisers can click it to approve or deny
@@ -198,13 +200,13 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
   const closeMenu = () => { menu.hidden = true; };
   function addMenu(box, s) {
     box.addEventListener('contextmenu', (e) => {
-      if (!me.canReview) return; // everyone else gets their browser's normal menu
+      if (!mayReview(s)) return; // everyone else gets their browser's normal menu
       e.preventDefault();
       showMenu(e.clientX, e.clientY, s);
     });
     let hold;
     box.addEventListener('touchstart', (e) => {
-      if (!me.canReview) return;
+      if (!mayReview(s)) return;
       const touch = e.touches[0];
       hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, s); }, 600);
     }, { passive: true });

@@ -1,5 +1,5 @@
 // Who is logged in on this browser: their Discord login (if any) and whether the admin password was used
-const { getSession, isAdminSession } = require('../_session');
+const { getSession, isAdminSession, reviewScope } = require('../_session');
 const { redis } = require('../_redis');
 
 module.exports = async function handler(req, res) {
@@ -14,8 +14,11 @@ module.exports = async function handler(req, res) {
       me.team = entry ? JSON.parse(entry).team : null; // null: hasn't chosen a team yet
     }
     me.isAdmin = isAdmin;
-    me.canReview = Boolean(isAdmin || me.isMod || me.team === 'coord'); // organisers: admin, moderators, event coordinators
-    me.canManageTeams = me.canReview;
+    const scope = await reviewScope(req);
+    me.isOrganiser = scope === 'all'; // the admin and Event Coordinators: everything, including the team viewers
+    me.canReview = Boolean(scope); // may approve some posts
+    me.reviewTeam = scope && scope !== 'all' ? scope : null; // moderators: only this team's posts
+    me.canManageTeams = me.isOrganiser;
     return res.status(200).json(me);
   } catch (error) {
     return res.status(200).json({ loggedIn: false, isAdmin: false, canReview: false, error: error.message });

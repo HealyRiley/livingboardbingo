@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
-const { getSession, isAdminSession, modIds } = require('./_session');
+const { getSession, isAdminSession, modIds, mayReview } = require('./_session');
 
 const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
 const MAX_LISTED = 100; // how many pictures a boss page shows
@@ -70,11 +70,13 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === 'PATCH' || req.method === 'DELETE') {
-      if (!(await canModerate(req, res))) return;
+      const scope = await canModerate(req, res);
+      if (!scope) return;
       if (!/^[0-9a-f]{16}$/.test(id)) return res.status(400).json({ error: 'Bad picture id.' });
       const list = await readList(listKey, 1000);
       const item = list.find((entry) => entry.id === id);
       if (!item) return res.status(404).json({ error: 'That picture is no longer there.' });
+      if (!mayReview(scope, item.team)) return res.status(403).json({ error: 'Moderators can only approve or delete posts from their own team.' });
       if (req.method === 'PATCH') {
         const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
         if (body.action !== 'approve') return res.status(400).json({ error: 'Unknown action.' });

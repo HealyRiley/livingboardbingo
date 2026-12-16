@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ done });
     }
     if (req.method !== 'PATCH') return res.status(405).json({ error: 'Use GET or PATCH.' });
-    if (!(await canReview(req))) return res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that.' });
+    if (!(await canReview(req))) return res.status(403).json({ error: 'Only event coordinators and the admin can do that.' });
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const tile = String(body.tile || '');
     const team = String(body.team || '');

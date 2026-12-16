@@ -181,6 +181,9 @@ if (boss) {
     loadClaims(true);
   }
 
+  // Moderators can only act on their own team's marks; the admin and Event Coordinators on all of them
+  const mayAct = (team) => Boolean(me.canReview) && (!me.reviewTeam || me.reviewTeam === team);
+
   itemCards.forEach((card, item) => {
     card.addEventListener('click', () => {
       if (me.canReview) return openItem(item);
@@ -214,9 +217,10 @@ if (boss) {
     title.textContent = boss.items[item][0];
     itemMenu.appendChild(title);
     const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
-    const options = mine.map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
-    if (mine.length > 1) options.push(['Remove all colours', async () => { for (const c of mine) await removeClaim(item, c.team); }]);
-    if (!mine.length) options.push(['No colour to remove', () => {}]);
+    const options = mine.filter((c) => mayAct(c.team)).map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
+    const removable = mine.filter((c) => mayAct(c.team));
+    if (removable.length > 1) options.push(['Remove all colours', async () => { for (const c of removable) await removeClaim(item, c.team); }]);
+    if (!removable.length) options.push(['No colour to remove', () => {}]);
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
@@ -295,6 +299,7 @@ if (boss) {
         });
         row.appendChild(b);
       };
+      if (!mayAct(c.team)) return box.appendChild(row); // moderators only see other teams' marks
       if (c.status === 'approved') act('Remove', 'deny', 'remove');
       else { act('Approve', 'approve', 'approve'); act('Deny', 'deny', 'deny'); }
       box.appendChild(row);

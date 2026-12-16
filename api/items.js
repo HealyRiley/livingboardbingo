@@ -5,7 +5,7 @@
 // Each team has its own mark on each item. A mark waits as 'pending' until an organiser approves it;
 // after that, only an organiser can take it away.
 const { redis } = require('./_redis');
-const { getSession, canReview } = require('./_session');
+const { getSession, reviewScope, mayReview } = require('./_session');
 
 const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
 const PLAY_TEAMS = ['1', '2', '3', '4'];
@@ -33,9 +33,11 @@ module.exports = async function handler(req, res) {
     if (!Number.isInteger(item) || item < 0 || item > 49) return res.status(400).json({ error: 'Unknown item.' });
 
     if (req.method === 'PATCH') {
-      if (!(await canReview(req))) return res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that.' });
+      const scope = await reviewScope(req);
+      if (!scope) return res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that.' });
       const team = String(body.team || '');
       if (!PLAY_TEAMS.includes(team)) return res.status(400).json({ error: 'Unknown team.' });
+      if (!mayReview(scope, team)) return res.status(403).json({ error: 'Moderators can only approve marks from their own team.' });
       const field = item + ':' + team;
       const stored = await redis('HGET', key, field);
       if (!stored) return res.status(404).json({ error: 'That mark is no longer there.' });

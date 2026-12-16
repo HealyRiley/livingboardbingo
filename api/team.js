@@ -23,7 +23,6 @@ async function readRoster() {
 async function isOrganiser(req, session) {
   if (await isAdminSession(req)) return true;
   if (!session) return false;
-  if (session.isMod) return true;
   const entry = await redis('HGET', ROSTER, session.userId);
   return Boolean(entry && JSON.parse(entry).team === 'coord');
 }
@@ -47,7 +46,7 @@ module.exports = async function handler(req, res) {
     const team = String(body.team || '');
 
     if (req.method === 'DELETE' || req.method === 'PATCH' || (req.method === 'POST' && body.name !== undefined)) {
-      if (!(await isOrganiser(req, session))) return res.status(403).json({ error: 'Only event coordinators, moderators and the admin can do that.' });
+      if (!(await isOrganiser(req, session))) return res.status(403).json({ error: 'Only event coordinators and the admin can do that.' });
 
       if (req.method === 'DELETE') {
         const user = String((req.query && req.query.user) || '');

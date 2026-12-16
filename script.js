@@ -258,14 +258,14 @@ svg.addEventListener('wheel', (e) => {
 
   Object.entries(bossTiles).forEach(([id, t]) => {
     t.link.addEventListener('contextmenu', (e) => {
-      if (!me.canReview) return; // everyone else gets their browser's normal menu
+      if (!me.isOrganiser) return; // everyone else (moderators too) gets their browser's normal menu
       e.preventDefault();
       showMenu(e.clientX, e.clientY, id);
     });
     let hold; // press and hold on a phone
     let held = false;
     t.link.addEventListener('touchstart', (e) => {
-      if (!me.canReview) return;
+      if (!me.isOrganiser) return;
       const touch = e.touches[0];
       hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
     }, { passive: true });
