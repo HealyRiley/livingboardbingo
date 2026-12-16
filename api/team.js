@@ -1,6 +1,6 @@
 // Who is on which team.
 //   GET    /api/team                          -> { teams: { '1': [...], '2': [...], '3': [...], '4': [...], coord: [...] } }
-//   POST   /api/team { team, password? }      -> join a team yourself (once). 'coord' needs the COORDINATOR_KEY password.
+//   POST   /api/team { team, password }       -> join a team yourself (once) with that team's password (TEAM_1_KEY..TEAM_4_KEY, COORDINATOR_KEY).
 //   POST   /api/team { team, name }           -> organisers: add someone by name (no Discord, so they can't post)
 //   PATCH  /api/team { user, team }           -> organisers: move someone to another team
 //   DELETE /api/team?user=<id>                -> organisers: take someone off the lists
@@ -80,7 +80,8 @@ module.exports = async function handler(req, res) {
     if (!session.isMember) return res.status(403).json({ error: 'Only members of the clan Discord server can join a team.' });
     if (!TEAMS.includes(team)) return res.status(400).json({ error: 'Pick a team.' });
     if (await redis('HEXISTS', ROSTER, session.userId)) return res.status(409).json({ error: 'You have already chosen a team. Ask an event coordinator if it needs changing.' });
-    if (team === 'coord' && !(await checkPassword(String(body.password || ''), req, res, 'COORDINATOR_KEY'))) return;
+    // Every team has its own password (Vercel settings TEAM_1_KEY to TEAM_4_KEY, and COORDINATOR_KEY for coordinators)
+    if (!(await checkPassword(String(body.password || ''), req, res, team === 'coord' ? 'COORDINATOR_KEY' : 'TEAM_' + team + '_KEY'))) return;
     const entry = { name: session.name, avatar: session.avatar, team, time: Date.now() };
     // HSETNX only adds it if they aren't already listed, so two clicks at once can't put them on two teams
     await redis('HSETNX', ROSTER, session.userId, JSON.stringify(entry));

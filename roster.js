@@ -181,7 +181,7 @@
     const title = document.createElement('h2');
     title.textContent = 'Choose your team';
     const note = document.createElement('p');
-    note.textContent = 'Pick carefully: only the admin can change it afterwards.';
+    note.textContent = 'Pick your team, then enter its password. Only an organiser can change it afterwards.';
     const buttons = document.createElement('div');
     buttons.className = 'picker-buttons';
     const error = document.createElement('p');
@@ -191,11 +191,12 @@
     form.hidden = true;
     const pass = document.createElement('input');
     pass.type = 'password';
-    pass.placeholder = 'Event coordinator password';
+    pass.placeholder = 'Team password';
     pass.autocomplete = 'off';
     const go = document.createElement('button');
     go.textContent = 'Join';
     form.append(pass, go);
+    let chosen = null; // the team whose password is being typed
 
     async function join(team, password) {
       error.textContent = '';
@@ -217,14 +218,17 @@
       b.className = 'picker-team' + (c.id === 'coord' ? ' coord' : '');
       b.textContent = c.id === 'coord' ? 'Event Coordinator' : c.name;
       if (c.id !== 'coord') b.style.background = c.colour;
-      b.addEventListener('click', () => {
-        if (c.id !== 'coord') return join(c.id);
+      b.addEventListener('click', () => { // every team asks for its own password
+        chosen = c;
+        pass.placeholder = (c.id === 'coord' ? 'Event Coordinator' : c.name) + ' password';
+        pass.value = '';
+        error.textContent = '';
         form.hidden = false;
         pass.focus();
       });
       buttons.appendChild(b);
     });
-    form.addEventListener('submit', (e) => { e.preventDefault(); join('coord', pass.value); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (chosen) join(chosen.id, pass.value); });
     const later = document.createElement('button');
     later.className = 'picker-later';
     later.textContent = 'Not now';
