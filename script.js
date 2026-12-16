@@ -370,7 +370,7 @@ svg.addEventListener('wheel', (e) => {
   window.onBossTilesDrawn = () => { if (previous) previous(); drawMarks(); };
   async function load() {
     try {
-      const response = await fetch('/api/pending?t=' + Date.now(), { cache: 'no-store' });
+      const response = await fetch('/api/submissions?pending=1&t=' + Date.now(), { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) return;
       if (JSON.stringify(data.bosses) === JSON.stringify(waiting)) return;

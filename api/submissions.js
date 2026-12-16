@@ -1,6 +1,7 @@
 // Shared submissions for each boss.
 //   GET    /api/submissions?boss=zulrah            -> the list, newest first: [{ id, time, status, by, team, avatar, boss }]
 //   GET    /api/submissions?all=1                  -> every boss's submissions together (main page)
+//   GET    /api/submissions?pending=1              -> { bosses: { zulrah: 3 } } how many are waiting for approval (organisers and moderators only)
 //   POST   /api/submissions?boss=zulrah            -> add a picture { image, thumb } (Discord clan member or admin)
 //   PATCH  /api/submissions?boss=zulrah&id=<id>    -> { action: 'approve' } (moderator, event coordinator or admin)
 //   DELETE /api/submissions?boss=zulrah&id=<id>    -> deny / delete (moderator, event coordinator or admin)
@@ -48,6 +49,27 @@ const publicFields = ({ id, time, status, by, team, avatar, boss, userId }, mods
 
 module.exports = async function handler(req, res) {
   try {
+    // ?pending=1 (main page, for the "!" on boss tiles): how many pictures and item marks are waiting for approval on each boss.
+    // Only the admin, Event Coordinators and moderators get an answer (a moderator only counts their own team's); everyone else gets nothing.
+    if (req.method === 'GET' && req.query && req.query.pending) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const scope = await reviewScope(req);
+      if (!scope) return res.status(200).json({ bosses: {} });
+      // only bosses that have a list of pictures or marks saved (found by their database keys, so nothing saved earlier is missed)
+      const [subKeys, itemKeys] = await Promise.all([redis('KEYS', 'lbb:subs:*').catch(() => []), redis('KEYS', 'lbb:items:*').catch(() => [])]);
+      const have = new Set([...(subKeys || []).map((k) => k.slice('lbb:subs:'.length)), ...(itemKeys || []).map((k) => k.slice('lbb:items:'.length))]);
+      const counts = {};
+      await Promise.all(BOSSES.filter((b) => have.has(b)).map(async (boss) => {
+        let waiting = 0;
+        (await readList('lbb:subs:' + boss, 300)).forEach((p) => { if (p.status === 'pending' && mayReview(scope, p.team)) waiting++; });
+        const flat = (await redis('HGETALL', 'lbb:items:' + boss)) || [];
+        for (let i = 0; i < flat.length; i += 2) {
+          if (JSON.parse(flat[i + 1]).status === 'pending' && mayReview(scope, flat[i].split(':')[1])) waiting++;
+        }
+        if (waiting) counts[boss] = waiting;
+      }));
+      return res.status(200).json({ bosses: counts });
+    }
     // ?all=1 (main page): every boss's submissions together, newest first
     if (req.method === 'GET' && req.query && req.query.all) {
       // only bosses that have a list of posts saved
