@@ -12,9 +12,10 @@ module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     const scope = await reviewScope(req);
     if (!scope) return res.status(200).json({ bosses: {} });
-    // only bosses that have ever had a picture or a mark (zulrah and vorkath existed before these lists were kept)
-    const [posted, marked] = await Promise.all([redis('SMEMBERS', 'lbb:boss-posts').catch(() => []), redis('SMEMBERS', 'lbb:boss-claims').catch(() => [])]);
-    const candidates = BOSSES.filter((b) => b === 'zulrah' || b === 'vorkath' || (posted || []).includes(b) || (marked || []).includes(b));
+    // only bosses that have a list of pictures or marks saved (found by their database keys, so nothing saved earlier is missed)
+    const [subKeys, itemKeys] = await Promise.all([redis('KEYS', 'lbb:subs:*').catch(() => []), redis('KEYS', 'lbb:items:*').catch(() => [])]);
+    const have = new Set([...(subKeys || []).map((k) => k.slice('lbb:subs:'.length)), ...(itemKeys || []).map((k) => k.slice('lbb:items:'.length))]);
+    const candidates = BOSSES.filter((b) => have.has(b));
     const counts = {};
     await Promise.all(candidates.map(async (boss) => {
       let waiting = 0;

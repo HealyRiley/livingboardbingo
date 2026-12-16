@@ -65,7 +65,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true, marked: false });
     }
     await redis('HSET', key, field, JSON.stringify({ status: 'pending', by: session.name, userId: session.userId, time: Date.now() }));
-    await redis('SADD', 'lbb:boss-claims', boss); // so the main page can find bosses that have marks waiting
     return res.status(200).json({ ok: true, marked: true });
   } catch (error) {
     return res.status(500).json({ error: error.message });

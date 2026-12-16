@@ -50,8 +50,8 @@ module.exports = async function handler(req, res) {
   try {
     // ?all=1 (main page): every boss's submissions together, newest first
     if (req.method === 'GET' && req.query && req.query.all) {
-      // only bosses that have ever had a post (zulrah and vorkath existed before this list was kept)
-      const used = new Set(['zulrah', 'vorkath', ...(((await redis('SMEMBERS', 'lbb:boss-posts').catch(() => [])) || []))]);
+      // only bosses that have a list of posts saved
+      const used = new Set(((await redis('KEYS', 'lbb:subs:*').catch(() => [])) || []).map((k) => k.slice('lbb:subs:'.length)));
       const lists = await Promise.all(BOSSES.filter((b) => used.has(b)).map(async (b) => (await readList('lbb:subs:' + b, MAX_ALL)).map((entry) => ({ ...entry, boss: b }))));
       const [visible, mods] = await Promise.all([postFilter(req), modIds()]);
       const all = lists.flat().filter(visible).sort((a, b) => b.time - a.time).slice(0, MAX_ALL);
@@ -126,7 +126,6 @@ module.exports = async function handler(req, res) {
     await redis('SET', 'lbb:thumb:' + newId, thumb);
     await redis('SET', 'lbb:sub:' + newId, JSON.stringify(details));
     await redis('LPUSH', listKey, newId);
-    await redis('SADD', 'lbb:boss-posts', boss);
     return res.status(200).json({ ok: true, id: newId, status: details.status });
   } catch (error) {
     return res.status(500).json({ error: error.message });
