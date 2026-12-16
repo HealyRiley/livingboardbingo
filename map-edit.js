@@ -116,9 +116,8 @@
     fogLayer.textContent = '';
     defs.querySelectorAll('clipPath[id^="fogclip-"]').forEach((c) => c.remove());
     const shown = (organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog).slice(); // organisers only see fog inside a team viewer
-    if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, the whole map is under fog, team tiles included
+    if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, every tile is under fog; team tiles get no cloud of their own, only the edges that neighbouring clouds overlap
       const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
-      TEAMS.forEach((_, i) => { const spot = homePosition(i, map.homes); if (spot) cells.push([spot.col, spot.row]); });
       shown.length = 0;
       cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
     }
