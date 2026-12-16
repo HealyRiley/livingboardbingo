@@ -147,6 +147,32 @@ const MAX_ZOOM = 3;
 const full = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 let zoom = 1;
 let view = { ...full };
+// The island can slide around inside the box but never off it
+function clampView(x, y, w, h) {
+  const a = full.x, b = full.x + full.w - w;
+  const c = full.y, d = full.y + full.h - h;
+  return { x: Math.min(Math.max(a, b), Math.max(Math.min(a, b), x)), y: Math.min(Math.max(c, d), Math.max(Math.min(c, d), y)) };
+}
+
+// Hold the middle mouse button (the wheel) and drag to move the island around
+let panning = null;
+svg.addEventListener('mousedown', (e) => {
+  if (e.button !== 1) return;
+  e.preventDefault(); // stops the browser's auto-scroll circle
+  const box = svg.getBoundingClientRect();
+  panning = { x: e.clientX, y: e.clientY, view: { ...view }, fit: Math.min(box.width / view.w, box.height / view.h) };
+  svg.style.cursor = 'grabbing';
+});
+window.addEventListener('mousemove', (e) => {
+  if (!panning) return;
+  const { view: v, fit } = panning;
+  const { x, y } = clampView(v.x - (e.clientX - panning.x) / fit, v.y - (e.clientY - panning.y) / fit, v.w, v.h);
+  view = { ...v, x, y };
+  svg.setAttribute('viewBox', [x, y, v.w, v.h].join(' '));
+});
+window.addEventListener('mouseup', (e) => { if (e.button === 1 && panning) { panning = null; svg.style.cursor = ''; } });
+svg.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+
 svg.addEventListener('wheel', (e) => {
   e.preventDefault(); // zoom the board instead of scrolling the page
   const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.0725 : e.ctrlKey ? 0.0145 : 0.002175))));
@@ -163,14 +189,7 @@ svg.addEventListener('wheel', (e) => {
   const h = full.h / zoom;
   let x = px - fx * w;
   let y = py - fy * h;
-  // keep the island in view: the picture may not slide fully away from the middle of the board
-  if (zoom >= 1) {
-    x = Math.min(full.x + full.w - w, Math.max(full.x, x));
-    y = Math.min(full.y + full.h - h, Math.max(full.y, y));
-  } else {
-    x = full.x + (full.w - w) / 2;
-    y = full.y + (full.h - h) / 2;
-  }
+  ({ x, y } = clampView(x, y, w, h));
   view = { x, y, w, h };
   svg.setAttribute('viewBox', [x, y, w, h].join(' '));
 }, { passive: false });
