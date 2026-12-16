@@ -7,7 +7,7 @@
 const { redis } = require('./_redis');
 const { getSession, reviewScope, mayReview } = require('./_session');
 
-const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
+const BOSSES = Object.keys(require('../boss-data.js').BOSSES);
 const PLAY_TEAMS = ['1', '2', '3', '4'];
 
 module.exports = async function handler(req, res) {

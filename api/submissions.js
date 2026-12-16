@@ -9,9 +9,10 @@
 const crypto = require('crypto');
 const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
-const { getSession, isAdminSession, modIds, mayReview } = require('./_session');
+const { getSession, isAdminSession, modIds, mayReview, reviewScope } = require('./_session');
+const { BOSSES: BOSS_DATA } = require('../boss-data.js');
 
-const BOSSES = ['zulrah', 'vorkath']; // keep in step with boss-data.js
+const BOSSES = Object.keys(BOSS_DATA);
 const MAX_LISTED = 100; // how many pictures a boss page shows
 const MAX_BASE64 = 800000; // about 600 KB of picture, which the database accepts in one go
 const MAX_THUMB = 20000; // the tiny preview
@@ -44,6 +45,16 @@ async function readList(listKey, count) {
   }).filter(Boolean);
 }
 
+// Players only see their own team's posts; the admin and Event Coordinators see everything.
+// Returns a function that says whether a post is visible to this visitor.
+async function postFilter(req) {
+  if ((await reviewScope(req)) === 'all') return () => true;
+  const session = await getSession(req).catch(() => null);
+  const entry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
+  const team = entry ? JSON.parse(entry).team : null;
+  return (post) => Boolean(team) && post.team === team;
+}
+
 // What visitors may see about a submission (no Discord user ids)
 const publicFields = ({ id, time, status, by, team, avatar, boss, userId }, mods) => ({ id, time, status, by: by || null, team: team || null, avatar: avatar || null, boss, mod: Boolean(userId && mods.has(userId)) });
 
@@ -51,10 +62,12 @@ module.exports = async function handler(req, res) {
   try {
     // ?all=1 (main page): every boss's submissions together, newest first
     if (req.method === 'GET' && req.query && req.query.all) {
-      const lists = await Promise.all(BOSSES.map(async (b) => (await readList('lbb:subs:' + b, MAX_LISTED)).map((entry) => ({ ...entry, boss: b }))));
-      const all = lists.flat().sort((a, b) => b.time - a.time).slice(0, MAX_LISTED);
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
-      const mods = await modIds();
+      // only bosses that have ever had a post (zulrah and vorkath existed before this list was kept)
+      const used = new Set(['zulrah', 'vorkath', ...(((await redis('SMEMBERS', 'lbb:boss-posts').catch(() => [])) || []))]);
+      const lists = await Promise.all(BOSSES.filter((b) => used.has(b)).map(async (b) => (await readList('lbb:subs:' + b, MAX_LISTED)).map((entry) => ({ ...entry, boss: b }))));
+      const [visible, mods] = await Promise.all([postFilter(req), modIds()]);
+      const all = lists.flat().filter(visible).sort((a, b) => b.time - a.time).slice(0, MAX_LISTED);
+      res.setHeader('Cache-Control', 'private, no-store'); // different for every team, so it must not be shared
       return res.status(200).json({ submissions: all.map((entry) => publicFields(entry, mods)) });
     }
     const boss = String((req.query && req.query.boss) || '');
@@ -63,9 +76,9 @@ module.exports = async function handler(req, res) {
     const id = String((req.query && req.query.id) || '');
 
     if (req.method === 'GET') {
-      const [list, mods] = await Promise.all([readList(listKey, MAX_LISTED), modIds()]);
-      // Vercel keeps this list for 10 seconds and shares it between visitors, so 100 people cost the database very little
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
+      const [all, mods, visible] = await Promise.all([readList(listKey, MAX_LISTED), modIds(), postFilter(req)]);
+      const list = all.filter(visible);
+      res.setHeader('Cache-Control', 'private, no-store'); // different for every team, so it must not be shared
       return res.status(200).json({ submissions: list.map((entry) => publicFields({ ...entry, boss }, mods)) });
     }
 
@@ -125,6 +138,7 @@ module.exports = async function handler(req, res) {
     await redis('SET', 'lbb:thumb:' + newId, thumb);
     await redis('SET', 'lbb:sub:' + newId, JSON.stringify(details));
     await redis('LPUSH', listKey, newId);
+    await redis('SADD', 'lbb:boss-posts', boss);
     return res.status(200).json({ ok: true, id: newId, status: details.status });
   } catch (error) {
     return res.status(500).json({ error: error.message });

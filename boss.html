@@ -13,6 +13,7 @@
   .back { display: inline-block; padding: 6px 14px; background: #6b6b6b; border: 2px solid #3a3a3a; color: #fff; text-decoration: none; }
   .back:hover { background: #7d7d7d; }
   button.back { font: inherit; cursor: pointer; }
+  .viewer-buttons + .wrap .bar { padding-left: 290px; } /* leaves room for the team viewer buttons (organisers) */
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .admin { display: flex; align-items: center; gap: 8px; }
   #login { display: flex; gap: 6px; }
@@ -24,6 +25,7 @@
   .note { text-align: center; color: #c8c8c8; margin: 0 0 24px; }
   /* Unique items run down in columns of three */
   .items { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; grid-auto-columns: 200px; gap: 12px; justify-content: center; }
+  .items.many { grid-template-rows: none; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fit, 200px); }
   .item { background: #2b2b2b; border: 2px solid #5b4a30; border-radius: 4px; padding: 14px 10px; text-align: center; }
   .item .pic { height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
   .item img { max-width: 48px; max-height: 48px; image-rendering: pixelated; }
@@ -94,8 +96,8 @@
 </div>
 <div class="item-review" id="itemReview" hidden><div class="item-review-box"></div></div>
 <script src="auth.js?v=5"></script>
-<script src="boss-data.js?v=2"></script>
+<script src="boss-data.js?v=3"></script>
 <script src="feed.js?v=6"></script>
-<script src="boss.js?v=5"></script>
+<script src="boss.js?v=6"></script>
 </body>
 </html>

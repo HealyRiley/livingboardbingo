@@ -10,7 +10,7 @@
   const LINE_WIDTH = 11;
 
   let me = {};
-  let map = { tiles: [], homes: {}, fog: [], lines: [] };
+  let map = { tiles: [], homes: {}, bosses: {}, hidden: [], fog: [], lines: [] };
   let tool = null; // 'draw', 'erase' or null
   let dragKind = null; // what is being dragged out of the side panel: 'blank', 'fog' or 'home:<team>'
 
@@ -53,7 +53,12 @@
     const p = homePosition(i, map.homes);
     return p && p.col === col && p.row === row;
   });
+  const bossAt = (col, row) => Object.keys(BOSSES).find((id) => {
+    const p = bossPosition(id, map.bosses);
+    return p && p.col === col && p.row === row;
+  });
   const hasTile = (col, row) => baseTile(col, row) || blankTile(col, row) || Boolean(homeAt(col, row));
+  const emptyTile = (col, row) => (baseTile(col, row) || blankTile(col, row)) && !homeAt(col, row) && !bossAt(col, row); // a plain hexagon with nothing on it
 
   // ---------- drawing the extras ----------
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
@@ -88,6 +93,7 @@
   function render() {
     const organiser = Boolean(me.isOrganiser);
     renderHomes(map.homes);
+    renderBossTiles(map.bosses);
     homeLayer.querySelectorAll('.team-home').forEach((h) => { if (organiser) h.style.cursor = tool ? '' : 'grab'; });
 
     tileLayer.textContent = '';
@@ -170,6 +176,10 @@
     if (kind === 'blank') return !hasTile(cell.col, cell.row);
     if (kind === 'fog') return Boolean(viewing()) && hasTile(cell.col, cell.row) && !map.fog.some((f) => f.team === viewing() && f.col === cell.col && f.row === cell.row);
     if (kind === 'newhome') return !hasTile(cell.col, cell.row);
+    if (kind.startsWith('boss:')) { // boss tiles only go onto a blank tile (or back onto their own)
+      const here = bossAt(cell.col, cell.row);
+      return here === kind.slice(5) || emptyTile(cell.col, cell.row);
+    }
     if (kind.startsWith('home:')) {
       const own = homeAt(cell.col, cell.row) === kind.slice(5);
       return own || !hasTile(cell.col, cell.row);
@@ -181,10 +191,17 @@
     showGhost(null);
     if (!allowed(kind, cell)) {
       if (kind === 'fog' && !viewing()) tell('Pick a team viewer first: fog is placed for one team at a time.');
+      else if (kind.startsWith('boss:') && cell) tell('Boss tiles only go onto a blank tile.');
       else if (cell) tell(kind === 'fog' ? 'Fog goes on an existing tile.' : 'That spot is taken.');
       return;
     }
     if (kind === 'blank') return act({ action: 'addTile', col: cell.col, row: cell.row });
+    if (kind.startsWith('boss:')) {
+      const id = kind.slice(5);
+      const here = bossPosition(id, map.bosses);
+      if (here && here.col === cell.col && here.row === cell.row) return; // dropped back where it was
+      return act({ action: 'placeBoss', boss: id, col: cell.col, row: cell.row });
+    }
     if (kind === 'fog') return act({ action: 'addFog', team: viewing(), col: cell.col, row: cell.row });
     let team = kind.slice(5);
     if (kind === 'newhome') { // a new team tile: the team you are viewing as if it isn't on the board, otherwise the first team that is missing
@@ -295,6 +312,8 @@
     act({ action: 'setHomes', homes });
   }
 
+  window.removeBossTile = (id) => act({ action: 'removeBoss', boss: id });
+
   // ---------- right click: delete, and change a team tile's colour ----------
   const menu = document.createElement('div');
   menu.className = 'menu';
@@ -383,7 +402,7 @@
     tool = name;
     svg.style.cursor = name === 'erase' ? 'pointer' : name ? 'crosshair' : '';
     showGhost(null);
-    panel.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
+    document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
     if (name === 'draw' && !viewing()) tell('Pick a team viewer first: lines are drawn in that team\'s colour.');
     if (name === 'place:fog' && !viewing()) tell('Pick a team viewer first: fog is placed for one team at a time.');
     render();
@@ -404,12 +423,97 @@
   panel.append(hint, note);
 
   function updatePanel() {
+    if (typeof markPlaced === 'function') markPlaced();
     const team = viewing();
     const colour = team ? colourOf(team) : '#8f8f8f';
     drawItem.querySelector('path').setAttribute('fill', colour);
     fogItem.classList.toggle('off', !team);
     fogItem.querySelectorAll('g')[0].setAttribute('fill', team ? colour : '#dccb9f');
   }
+
+
+  // ---------- the Boss tiles tab (organisers only) ----------
+  // A big hexagon button to the right of the board opens a panel with every boss, grouped like the wiki's Bossing Ladder.
+  // Drag a boss onto a blank tile (or click it, then click a blank tile). Right click a boss tile on the board to take it off.
+  const bossButton = document.createElement('button');
+  bossButton.type = 'button';
+  bossButton.className = 'boss-tab-button';
+  bossButton.hidden = true;
+  bossButton.innerHTML = '<span>Boss tiles</span>';
+  const bossTab = document.createElement('aside');
+  bossTab.className = 'boss-tab';
+  bossTab.hidden = true;
+  const tabHead = document.createElement('div');
+  tabHead.className = 'boss-tab-head';
+  const tabTitle = document.createElement('span');
+  tabTitle.textContent = 'Boss tiles';
+  const tabClose = document.createElement('button');
+  tabClose.type = 'button';
+  tabClose.textContent = 'Close';
+  tabHead.append(tabTitle, tabClose);
+  const tabHint = document.createElement('p');
+  tabHint.className = 'boss-tab-hint';
+  tabHint.textContent = 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.';
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.placeholder = 'Search bosses';
+  const tabBody = document.createElement('div');
+  bossTab.append(tabHead, tabHint, search, tabBody);
+  const bossCards = [];
+  const tierSections = [];
+  BOSS_TIERS.forEach((tier) => {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = tier + ' tier';
+    const grid = document.createElement('div');
+    grid.className = 'boss-grid';
+    section.append(heading, grid);
+    tabBody.appendChild(section);
+    tierSections.push(section);
+    Object.entries(BOSSES).filter(([, b]) => b.tier === tier).forEach(([id, b]) => {
+      const card = document.createElement('div');
+      card.className = 'boss-card';
+      card.draggable = true;
+      card.dataset.tool = 'place:boss:' + id;
+      card.dataset.name = b.name.toLowerCase();
+      const hexPic = document.createElement('div');
+      hexPic.className = 'boss-hex';
+      hexPic.style.backgroundImage = 'url("' + WIKI + b.tileImage + '")';
+      const name = document.createElement('div');
+      name.className = 'boss-card-name';
+      name.textContent = b.name;
+      card.append(hexPic, name);
+      card.addEventListener('dragstart', (e) => {
+        dragKind = 'boss:' + id;
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('text/plain', dragKind);
+      });
+      card.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
+      card.addEventListener('click', () => setTool(tool === 'place:boss:' + id ? null : 'place:boss:' + id));
+      grid.appendChild(card);
+      bossCards.push({ id, card });
+    });
+  });
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    tierSections.forEach((section) => {
+      let any = false;
+      section.querySelectorAll('.boss-card').forEach((c) => { const show = !q || c.dataset.name.includes(q); c.hidden = !show; any = any || show; });
+      section.hidden = !any;
+    });
+  });
+  function markPlaced() { // bosses that are already on the map are drawn dimmer
+    bossCards.forEach(({ id, card }) => card.classList.toggle('placed', Boolean(bossPosition(id, map.bosses))));
+  }
+  function openBossTab(open) {
+    bossTab.hidden = !open;
+    document.body.classList.toggle('boss-tab-open', open);
+    if (!open && tool && tool.startsWith('place:boss:')) setTool(null);
+    layout();
+  }
+  bossButton.addEventListener('click', () => openBossTab(bossTab.hidden));
+  tabClose.addEventListener('click', () => openBossTab(false));
+  document.body.append(bossButton, bossTab);
 
   // ---------- start ----------
   (document.querySelector('.board') || document.body).before(panel);
@@ -420,17 +524,30 @@
     const gap = rect.left;
     const fits = gap >= 150 + 24 && !panel.hidden;
     panel.classList.toggle('floating', fits);
-    if (!fits) { panel.style.left = panel.style.top = ''; return; }
-    const buttons = document.querySelector('.viewer-buttons');
-    const below = buttons ? buttons.getBoundingClientRect().bottom + scrollY + 12 : 0;
-    panel.style.left = Math.round((gap - 150) / 2 + scrollX) + 'px'; // centred in the gap
-    panel.style.top = Math.round(Math.max(rect.top + scrollY, below)) + 'px';
+    const top = (() => {
+      const buttons = document.querySelector('.viewer-buttons');
+      const below = buttons ? buttons.getBoundingClientRect().bottom + scrollY + 12 : 0;
+      return Math.round(Math.max(rect.top + scrollY, below));
+    })();
+    if (!fits) { panel.style.left = panel.style.top = ''; } else {
+      panel.style.left = Math.round((gap - 150) / 2 + scrollX) + 'px'; // centred in the gap
+      panel.style.top = top + 'px';
+    }
+    // the big hexagon "Boss tiles" button sits in the gap on the right of the board
+    const rightGap = document.documentElement.clientWidth - rect.right;
+    const roomRight = rightGap >= 170 + 24 && !bossButton.hidden;
+    bossButton.classList.toggle('floating', roomRight);
+    if (roomRight) {
+      bossButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
+      bossButton.style.top = top + 'px';
+    } else { bossButton.style.left = bossButton.style.top = ''; }
   }
   window.addEventListener('resize', layout);
   document.addEventListener('viewteamchange', () => { render(); layout(); });
   window.whoAmI.then((who) => {
     me = who;
     panel.hidden = !me.isOrganiser;
+    bossButton.hidden = !me.isOrganiser;
     render();
     layout();
     setTimeout(layout, 600); // once the viewer buttons are in place

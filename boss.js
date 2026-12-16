@@ -7,6 +7,7 @@ if (!boss) {
   document.title = boss.name + ' submissions - Living Board Bingo';
   document.getElementById('title').textContent = boss.name;
   const list = document.getElementById('items');
+  if (boss.items.length > 9) list.classList.add('many'); // bosses with lots of drops wrap into rows
   boss.items.forEach(([name, image]) => {
     const card = document.createElement('div');
     card.className = 'item';
@@ -115,6 +116,37 @@ if (boss) {
   // Stop a picture dropped just outside the box from replacing the page
   ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
 
+  // ---- Hidden drops ----
+  // The admin and Event Coordinators can hide a unique drop: they still see it faintly, everyone else doesn't see it at all.
+  let hidden = new Set();
+  function applyHidden() {
+    document.querySelectorAll('#items .item').forEach((card, item) => {
+      const isHidden = hidden.has(bossId + ':' + item);
+      card.hidden = isHidden && !me.isOrganiser;
+      card.style.opacity = isHidden && me.isOrganiser ? '0.25' : '';
+      card.title = isHidden && me.isOrganiser ? 'Hidden from players' : '';
+    });
+  }
+  async function loadHidden() {
+    try {
+      const data = await (await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
+      hidden = new Set(data.hidden || []);
+      applyHidden();
+    } catch (e) { /* try again next time */ }
+  }
+  async function setHidden(item, value) {
+    try {
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'hideItem', boss: bossId, item, hidden: value }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      hidden = new Set(data.hidden || []);
+      applyHidden();
+      say(value ? 'Hidden: players can no longer see this drop.' : 'Revealed: players can see this drop now.');
+    } catch (error) {
+      say(error.message, true);
+    }
+  }
+
   // ---- Marking unique items for your team ----
   // A player clicks an item: it gets their team's colour, lightly blurred, "Awaiting moderator approval".
   // Clicking again takes it away, until an organiser approves it. Organisers click to approve or deny.
@@ -221,6 +253,7 @@ if (boss) {
     const removable = mine.filter((c) => mayAct(c.team));
     if (removable.length > 1) options.push(['Remove all colours', async () => { for (const c of removable) await removeClaim(item, c.team); }]);
     if (!removable.length) options.push(['No colour to remove', () => {}]);
+    if (me.isOrganiser) options.push([hidden.has(bossId + ':' + item) ? 'Reveal this drop' : 'Hide this drop', () => setHidden(item, !hidden.has(bossId + ':' + item))]);
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
@@ -339,10 +372,12 @@ if (boss) {
       }
     }
     if (me.canReview) say((me.isAdmin ? 'Admin' : me.isMod ? 'Moderator' : 'Event Coordinator') + ': click an item or a blurred picture to approve or deny it. Right click an item to remove its colour, or a picture to delete it.');
+    applyHidden();
     load(true);
     loadClaims(true);
+    loadHidden();
   });
   // Pick up pictures that other people add, but only while this page is on screen
-  setInterval(() => { if (!document.hidden) { load(); loadClaims(); } }, 30000);
+  setInterval(() => { if (!document.hidden) { load(); loadClaims(); loadHidden(); } }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }

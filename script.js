@@ -81,42 +81,79 @@ TEAMS.forEach((team) => {
   team.row = best.row;
 });
 
-// Tiles that open a boss's submissions page. Each number is a position in the list of tiles (counting row by row).
-const BOSS_TILES = { 22: 'zulrah', 52: 'vorkath' };
+// Where the first two bosses start out (positions in the list of tiles, counting row by row). Organisers can place,
+// remove and add boss tiles (see map-edit.js), so boss tiles are drawn by renderBossTiles() below.
+const DEFAULT_BOSS_TILES = { zulrah: 22, vorkath: 52 };
 const bossTiles = {}; // boss id -> where its tile is drawn, used to shade completed tiles
 
-tiles.forEach(({ col, row }, index) => {
+tiles.forEach(({ col, row }) => {
   const { x, y } = centre(col, row);
   svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-  const boss = BOSSES[BOSS_TILES[index]];
-  if (!boss) {
-    svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
-    return;
-  }
-  const link = make('g', { class: 'boss-tile', role: 'link', tabindex: 0, 'aria-label': boss.name + ' submissions' });
-  const open = () => { location.href = 'boss.html?boss=' + BOSS_TILES[index]; };
-  link.addEventListener('click', open);
-  link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
-  link.appendChild(make('title', {}, boss.name));
-  // The pet fills the whole hexagon (cut to its shape), with the name in white along the bottom
-  const shape = corners(x, y, SIZE - GAP);
-  const clip = make('clipPath', { id: 'clip-' + index });
-  clip.appendChild(make('polygon', { points: shape }));
-  defs.appendChild(clip);
-  link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
-  const inside = make('g', { 'clip-path': 'url(#clip-' + index + ')' });
-  const picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
-  picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
-  inside.appendChild(picture);
-  inside.appendChild(make('rect', { x: x - SIZE, y: y + 12, width: SIZE * 2, height: 40, fill: 'rgba(0, 0, 0, .6)' }));
-  link.appendChild(inside);
-  const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + index + ')' }); // filled in by shadeTiles()
-  link.appendChild(shade);
-  bossTiles[BOSS_TILES[index]] = { x, y, shade, link, name: boss.name };
-  link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
-  link.appendChild(make('text', { class: 'tile-label', x, y: y + 31 }, boss.name));
-  svg.appendChild(link);
+  svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
 });
+
+const bossLayer = make('g');
+svg.appendChild(bossLayer);
+// placed: { bossId: { col, row } to put it there, bossId: null to take it off the board }
+function bossPosition(id, placed) {
+  const override = placed && placed[id];
+  if (override === null) return null;
+  if (override) return override;
+  const start = DEFAULT_BOSS_TILES[id];
+  return start === undefined ? null : { col: tiles[start].col, row: tiles[start].row };
+}
+// Splits a boss name over up to three lines, with the biggest letters that fit in the hexagon
+function labelLines(name) {
+  for (const [size, limit, maxLines] of [[22, 8, 1], [16, 11, 2], [13, 14, 3], [11, 17, 3]]) {
+    const lines = [];
+    let ok = true;
+    name.split(' ').forEach((word) => {
+      if (word.length > limit) ok = false;
+      if (lines.length && (lines[lines.length - 1] + ' ' + word).length <= limit) lines[lines.length - 1] += ' ' + word;
+      else lines.push(word);
+    });
+    if (ok && lines.length <= maxLines) return { size, lines };
+  }
+  return { size: 11, lines: [name] };
+}
+function renderBossTiles(placed) {
+  bossLayer.textContent = '';
+  defs.querySelectorAll('clipPath[id^="clip-"]').forEach((c) => c.remove());
+  Object.keys(bossTiles).forEach((id) => delete bossTiles[id]);
+  Object.entries(BOSSES).forEach(([id, boss]) => {
+    const spot = bossPosition(id, placed);
+    if (!spot) return;
+    const { x, y } = centre(spot.col, spot.row);
+    const link = make('g', { class: 'boss-tile', role: 'link', tabindex: 0, 'aria-label': boss.name + ' submissions', 'data-boss': id });
+    const open = () => { location.href = 'boss.html?boss=' + id; };
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+    link.appendChild(make('title', {}, boss.name));
+    // The picture fills the whole hexagon (cut to its shape), with the name in white along the bottom
+    const shape = corners(x, y, SIZE - GAP);
+    const clip = make('clipPath', { id: 'clip-' + id });
+    clip.appendChild(make('polygon', { points: shape }));
+    defs.appendChild(clip);
+    link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
+    const inside = make('g', { 'clip-path': 'url(#clip-' + id + ')' });
+    const picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
+    picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
+    inside.appendChild(picture);
+    const { size, lines } = labelLines(boss.name);
+    const lineHeight = size === 22 ? 22 : size + 2;
+    const first = size === 22 ? y + 31 : y + 37 - (lines.length - 1) * lineHeight; // baseline of the first line
+    inside.appendChild(make('rect', { x: x - SIZE, y: size === 22 ? y + 12 : first - size - 4, width: SIZE * 2, height: 60, fill: 'rgba(0, 0, 0, .6)' }));
+    link.appendChild(inside);
+    const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + id + ')' }); // filled in by shadeTiles()
+    link.appendChild(shade);
+    bossTiles[id] = { x, y, shade, link, name: boss.name };
+    link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
+    lines.forEach((line, i) => link.appendChild(make('text', { class: 'tile-label', x, y: first + i * lineHeight, style: size === 22 ? '' : 'font-size:' + size + 'px' }, line)));
+    bossLayer.appendChild(link);
+  });
+  if (window.onBossTilesDrawn) window.onBossTilesDrawn();
+}
+renderBossTiles({});
 
 // ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
 // Organisers can move, remove and re-add these (see map-edit.js), so they are drawn by this function.
@@ -272,6 +309,7 @@ svg.addEventListener('wheel', (e) => {
       return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
     });
     if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
+    if (window.removeBossTile) options.push(['Remove boss tile', () => window.removeBossTile(id)]);
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
@@ -289,22 +327,27 @@ svg.addEventListener('wheel', (e) => {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.hidden = true; });
   document.addEventListener('scroll', () => { menu.hidden = true; }, true);
 
-  Object.entries(bossTiles).forEach(([id, t]) => {
-    t.link.addEventListener('contextmenu', (e) => {
-      if (!me.isOrganiser) return; // everyone else (moderators too) gets their browser's normal menu
-      e.preventDefault();
-      showMenu(e.clientX, e.clientY, id);
+  function attachHandlers() {
+    Object.entries(bossTiles).forEach(([id, t]) => {
+      t.link.addEventListener('contextmenu', (e) => {
+        if (!me.isOrganiser) return; // everyone else (moderators too) gets their browser's normal menu
+        e.preventDefault();
+        showMenu(e.clientX, e.clientY, id);
+      });
+      let hold; // press and hold on a phone
+      let held = false;
+      t.link.addEventListener('touchstart', (e) => {
+        if (!me.isOrganiser) return;
+        const touch = e.touches[0];
+        hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
+      }, { passive: true });
+      ['touchmove', 'touchend', 'touchcancel'].forEach((type) => t.link.addEventListener(type, () => clearTimeout(hold), { passive: true }));
+      t.link.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
     });
-    let hold; // press and hold on a phone
-    let held = false;
-    t.link.addEventListener('touchstart', (e) => {
-      if (!me.isOrganiser) return;
-      const touch = e.touches[0];
-      hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
-    }, { passive: true });
-    ['touchmove', 'touchend', 'touchcancel'].forEach((type) => t.link.addEventListener(type, () => clearTimeout(hold), { passive: true }));
-    t.link.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
-  });
+  }
+  // Boss tiles get redrawn when organisers add or remove them
+  window.onBossTilesDrawn = () => { attachHandlers(); shadeTiles(); };
+  window.onBossTilesDrawn();
 
   load(true);
   if (window.whoAmI) window.whoAmI.then((who) => { me = who; });

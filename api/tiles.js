@@ -4,7 +4,7 @@
 const { redis } = require('./_redis');
 const { canReview } = require('./_session');
 
-const TILES = ['zulrah', 'vorkath']; // keep in step with BOSS_TILES in script.js
+const TILES = Object.keys(require('../boss-data.js').BOSSES);
 const TEAMS = ['1', '2', '3', '4'];
 const KEY = 'lbb:tiles'; // field "<tile>:<team>" -> time it was marked
 
