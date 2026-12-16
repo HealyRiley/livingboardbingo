@@ -75,7 +75,7 @@
   // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
   const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 1.15, STRETCH_Y = 1.3; // each cloud is about one hexagon wide and tall
+  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 1.0, STRETCH_Y = 1.12; // each cloud is about one hexagon wide and tall
   function cloudPixels(style, PX = PX0) {
     const look = style % CLOUDS.length, key = look + '@' + PX;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
