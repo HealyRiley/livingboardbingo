@@ -75,21 +75,21 @@
   // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
   const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.15, STRETCH_Y = 1.3; // each cloud is about one hexagon wide and tall
-  function cloudPixels(style) {
-    const key = style % CLOUDS.length;
+  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 1.15, STRETCH_Y = 1.3; // each cloud is about one hexagon wide and tall
+  function cloudPixels(style, PX = PX0) {
+    const look = style % CLOUDS.length, key = look + '@' + PX;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
-    const { puffs } = CLOUDS[key];
+    const { puffs } = CLOUDS[look];
     const inside = (cx, cy, grow, dx, dy, shrink) => puffs.some(([px, py, r]) => {
       const rr = Math.max(r * 0.5, r - shrink);
       const ex = (cx - (px + dx) * STRETCH_X) / (rr * STRETCH_X + grow), ey = (cy - (py + dy) * STRETCH_Y) / (rr * STRETCH_Y + grow);
       return ex * ex + ey * ey <= 1;
     });
     const layers = { edge: '', shade: '', mid: '', light: '' };
-    for (let gy = -19; gy < 19; gy++) {
+    for (let gy = -Math.ceil(76 / PX); gy < Math.ceil(76 / PX); gy++) {
       const runs = { edge: null, shade: null, mid: null, light: null };
       const flush = (name, row) => { const r = runs[name]; if (r) layers[name] += 'M' + r.x + ' ' + row + 'h' + r.w + 'v' + PX + 'h-' + r.w + 'z'; runs[name] = null; };
-      for (let gx = -23; gx <= 23; gx++) {
+      for (let gx = -Math.ceil(92 / PX); gx <= Math.ceil(92 / PX); gx++) {
         const cx = gx * PX + PX / 2, cy = gy * PX + PX / 2;
         let name = null;
         if (inside(cx, cy, 0, 0, 0, 0)) name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
@@ -104,7 +104,7 @@
   }
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
-    const px = cloudPixels(f.style || 0);
+    const px = cloudPixels(f.style || 0, PX0);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
     const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
     const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
@@ -462,7 +462,10 @@
   const note = document.createElement('p');
   note.className = 'map-note';
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-  const cloudIcon = (stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><g fill="' + stroke + '"><circle cx="20" cy="18" r="11"/><circle cx="10" cy="20" r="9"/><circle cx="30" cy="20" r="9"/><circle cx="15" cy="12" r="8"/><circle cx="26" cy="11" r="8"/></g><g fill="#fff4d6"><circle cx="20" cy="18" r="9"/><circle cx="10" cy="20" r="7"/><circle cx="30" cy="20" r="7"/><circle cx="15" cy="12" r="6"/><circle cx="26" cy="11" r="6"/></g><path d="M12 14 q4 -4 9 -1 M17 22 q5 3 10 -1" fill="none" stroke="#dcc89a" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const cloudIcon = () => { // a small pixel-art cloud, the same look as the fog on the board
+    const px = cloudPixels(1, 8);
+    return '<svg viewBox="-80 -64 160 128" width="44" height="36" shape-rendering="crispEdges">' + [['edge', '#b8a77e'], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].map(([n, c]) => '<path d="' + px[n] + '" fill="' + c + '"/>').join('') + '</svg>';
+  };
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
   const eraserIcon = '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M5 22 L18 7 L33 18 L22 31 L10 31 Z" fill="#f0a8b8" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M13 16 L26 26" stroke="#000" stroke-width="2"/></svg>';
 
@@ -514,7 +517,7 @@
   title.textContent = 'Map tools';
   panel.appendChild(title);
   const blankItem = draggable('Blank tile', hex('#3b3b3b', '#8f8f8f'), 'blank');
-  const fogItem = draggable('Fog of war', cloudIcon('#fff'), 'fog');
+  const fogItem = draggable('Fog of war', cloudIcon(), 'fog');
   draggable('Team tile', hex('#8f8f8f', '#5b5b5b'), 'newhome');
   const drawItem = toggle('Draw line', pencilIcon('#8f8f8f'), 'draw');
   const eraserItem = toggle('Eraser', eraserIcon, 'erase');
