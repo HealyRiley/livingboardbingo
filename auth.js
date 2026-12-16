@@ -98,16 +98,17 @@ function setUpViewers() {
   const TEAM_COLOURS = { 1: '#e0513f', 2: '#4f8fe6', 3: '#4fb868', 4: '#a864cc' };
   const style = document.createElement('style');
   style.textContent = `
+    .top { pointer-events: none; } .top > * { pointer-events: auto; } /* the account bar spans the page, so it must not block the viewer buttons */
     .viewer-buttons { position: absolute; top: 12px; left: 16px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .viewing .viewer-buttons, .viewing .top { top: 54px; }
+    .viewing .viewer-buttons, .viewing .top { top: 42px; }
     .viewer-buttons button { font: inherit; font-size: 20px; padding: 5px 12px; background: #1b1b1b; border: 2px solid; cursor: pointer; white-space: nowrap; }
     .viewer-buttons button:hover { filter: brightness(1.3); }
-    .viewer-buttons button.on { color: #000 !important; font-weight: bold; box-shadow: 0 0 0 3px #fff; }
-    .viewer-frame { position: fixed; inset: 0; z-index: 998; pointer-events: none; border: 10px solid var(--view); box-shadow: inset 0 0 40px var(--view); }
-    .viewer-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999; height: 40px; display: flex; align-items: center; justify-content: center; gap: 16px;
-      background: var(--view); color: #000; font-size: 24px; font-weight: bold; text-shadow: none; letter-spacing: 1px; }
-    .viewer-banner button { font: inherit; font-size: 18px; padding: 2px 12px; background: #000; color: #fff; border: 2px solid #fff; cursor: pointer; }
-    @media (max-width: 1250px) { .viewer-buttons { position: static; margin: 12px 0 4px; display: flex; flex-wrap: wrap; } .viewing .viewer-buttons { margin-top: 54px; } .viewing .top { top: auto; } }`;
+    .viewer-buttons button.on { color: #000 !important; font-weight: bold; box-shadow: 0 0 0 2px #fff; }
+    .viewer-frame { position: fixed; inset: 0; z-index: 998; pointer-events: none; border: 4px solid var(--view); }
+    .viewer-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 999; height: 28px; display: flex; align-items: center; justify-content: center; gap: 16px;
+      background: var(--view); color: #000; font-size: 18px; text-shadow: none; }
+    .viewer-banner button { font: inherit; font-size: 16px; padding: 0 10px; background: #000; color: #fff; border: 2px solid #fff; cursor: pointer; }
+    @media (max-width: 1250px) { .viewer-buttons { position: static; margin: 12px 0 4px; display: flex; flex-wrap: wrap; } .viewing .viewer-buttons { margin-top: 42px; } .viewing .top { top: auto; } }`;
   document.head.appendChild(style);
 
   const bar = document.createElement('div');
@@ -152,7 +153,7 @@ function setUpViewers() {
       document.body.style.setProperty('--view', TEAM_COLOURS[team]);
       frame.style.setProperty('--view', TEAM_COLOURS[team]);
       banner.style.setProperty('--view', TEAM_COLOURS[team]);
-      label.textContent = 'VIEWING AS TEAM ' + team + ' - this is what Team ' + team + ' sees';
+      label.textContent = 'Viewing as Team ' + team;
       document.body.append(frame, banner);
     }
     document.dispatchEvent(new CustomEvent('viewteamchange', { detail: { team } }));
