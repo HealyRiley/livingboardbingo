@@ -167,7 +167,7 @@ if (boss) {
 
   async function loadHidden() {
     try {
-      const data = await (await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
+      const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
       showNote((data.notes || {})[bossId]);
       applyHidden();
@@ -194,11 +194,11 @@ if (boss) {
   let claims = [];
   let claimsKey = '';
 
-  const itemsApi = (method, body) => fetch('/api/items?boss=' + bossId + (method === 'GET' && body ? '&t=' + Date.now() : ''), {
+  const itemsApi = (method, body) => Promise.resolve(method === 'GET' && window.takeEarly && window.takeEarly('/api/items?boss=' + bossId)).then((early) => early || fetch('/api/items?boss=' + bossId + (method === 'GET' && body ? '&t=' + Date.now() : ''), {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: method === 'GET' ? undefined : JSON.stringify(body),
-  }).then(async (response) => {
+  })).then(async (response) => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Something went wrong.');
     return data;

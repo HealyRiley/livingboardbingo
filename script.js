@@ -267,7 +267,7 @@ svg.addEventListener('wheel', (e) => {
 
   async function load(fresh) {
     try {
-      const response = await fetch('/api/tiles' + (fresh ? '?t=' + Date.now() : ''));
+      const response = (await (window.takeEarly && window.takeEarly('/api/tiles'))) || await fetch('/api/tiles' + (fresh ? '?t=' + Date.now() : ''));
       const data = await response.json();
       if (!response.ok) return;
       const key = JSON.stringify(data.done);

@@ -6,7 +6,7 @@ const DISCORD_LOGO = '<svg class="discord-logo" viewBox="0 0 24 24" aria-hidden=
 window.whoAmI = (async () => {
   const box = document.getElementById('account');
   let me = { loggedIn: false, isAdmin: false, canReview: false };
-  try { me = await (await fetch('/api/auth/me')).json(); } catch (e) { /* offline: show the login buttons */ }
+  try { me = await ((await (window.takeEarly && window.takeEarly('/api/auth/me'))) || await fetch('/api/auth/me')).json(); } catch (e) { /* offline: show the login buttons */ }
   if (!box) return me;
   box.textContent = '';
   const button = (text, className) => {

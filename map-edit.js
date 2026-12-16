@@ -141,7 +141,7 @@
   }
   async function load() {
     try {
-      const response = await fetch('/api/map', { cache: 'no-store' });
+      const response = (await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map', { cache: 'no-store' });
       if (!response.ok) throw new Error('map');
       const data = await response.json();
       const key = JSON.stringify(data);

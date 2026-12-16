@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Living Board Bingo</title>
+<script>
+// Ask the server for what this page needs straight away, before the scripts have even downloaded, so the requests travel together
+window.__early = {};
+window.takeEarly = function (url) { var e = window.__early[url]; delete window.__early[url]; return e || null; };
+['/api/auth/me', '/api/map', '/api/tiles', '/api/folders', '/api/submissions?all=1'].forEach(function (u) { window.__early[u] = fetch(u, { cache: 'no-store' }).catch(function () { return null; }); });
+</script>
+<link rel="prefetch" href="boss.js?v=9">
 <link rel="stylesheet" href="feed.css?v=9">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
@@ -140,12 +147,12 @@
   <div class="shots" id="shots"></div>
   <p class="none" id="none" hidden>No submissions yet.</p>
 </section>
-<script src="auth.js?v=5"></script>
-<script src="boss-data.js?v=6"></script>
-<script src="script.js?v=14"></script>
-<script src="map-edit.js?v=20"></script>
+<script src="auth.js?v=6"></script>
+<script src="boss-data.js?v=7"></script>
+<script src="script.js?v=15"></script>
+<script src="map-edit.js?v=21"></script>
 <script src="roster.js?v=7"></script>
-<script src="feed.js?v=8"></script>
-<script src="main-feed.js?v=8"></script>
+<script src="feed.js?v=9"></script>
+<script src="main-feed.js?v=9"></script>
 </body>
 </html>

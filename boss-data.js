@@ -1,6 +1,6 @@
 // The bosses that have a submissions page, and the unique drops each one has (from the OSRS wiki collection log),
 // grouped by the tiers of the wiki's Bossing Ladder guide. Each item is [name, image]; the image is its address on the Old School RuneScape Wiki.
-const WIKI = 'https://oldschool.runescape.wiki/images/';
+const WIKI = 'img/'; // the small item and boss pictures are kept on this site (copied from the OSRS wiki) so they load straight away
 
 const BOSS_TIERS = ['Easy', 'Medium', 'Hard', 'Elite', 'Master']; // the order bosses are listed in
 

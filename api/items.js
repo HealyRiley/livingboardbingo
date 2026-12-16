@@ -6,6 +6,7 @@
 // after that, only an organiser can take it away.
 const { redis } = require('./_redis');
 const { getSession, reviewScope, mayReview } = require('./_session');
+const { noteBoss } = require('./_subs');
 
 const BOSSES = Object.keys(require('../boss-data.js').BOSSES);
 const PLAY_TEAMS = ['1', '2', '3', '4'];
@@ -65,6 +66,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true, marked: false });
     }
     await redis('HSET', key, field, JSON.stringify({ status: 'pending', by: session.name, userId: session.userId, time: Date.now() }));
+    await noteBoss(boss); // so the main page's "!" can find bosses that have marks waiting
     return res.status(200).json({ ok: true, marked: true });
   } catch (error) {
     return res.status(500).json({ error: error.message });

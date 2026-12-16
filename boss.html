@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Submissions - Living Board Bingo</title>
+<script>
+// Ask the server for what this page needs straight away, before the scripts have even downloaded, so the requests travel together
+window.__early = {};
+window.takeEarly = function (url) { var e = window.__early[url]; delete window.__early[url]; return e || null; };
+(function () { var b = new URLSearchParams(location.search).get('boss'); return b ? ['/api/auth/me', '/api/map', '/api/submissions?boss=' + encodeURIComponent(b), '/api/items?boss=' + encodeURIComponent(b)] : []; })().forEach(function (u) { window.__early[u] = fetch(u, { cache: 'no-store' }).catch(function () { return null; }); });
+</script>
 <link rel="stylesheet" href="feed.css?v=9">
 <style>
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
@@ -109,9 +115,9 @@
   <p class="missing" id="missing" hidden>That boss was not found.</p>
 </div>
 <div class="item-review" id="itemReview" hidden><div class="item-review-box"></div></div>
-<script src="auth.js?v=5"></script>
-<script src="boss-data.js?v=6"></script>
-<script src="feed.js?v=8"></script>
-<script src="boss.js?v=8"></script>
+<script src="auth.js?v=6"></script>
+<script src="boss-data.js?v=7"></script>
+<script src="feed.js?v=9"></script>
+<script src="boss.js?v=9"></script>
 </body>
 </html>

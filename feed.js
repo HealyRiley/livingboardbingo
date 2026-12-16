@@ -257,8 +257,8 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss, folde
   async function load(fresh) {
     try {
       const [response, folderResponse] = await Promise.all([
-        fetch(listUrl + (fresh ? (listUrl.includes('?') ? '&' : '?') + 't=' + Date.now() : '')),
-        useFolders ? fetch('/api/folders?t=' + Date.now(), { cache: 'no-store' }).catch(() => null) : null,
+        Promise.resolve(window.takeEarly && window.takeEarly(listUrl)).then((early) => early || fetch(listUrl + (fresh ? (listUrl.includes('?') ? '&' : '?') + 't=' + Date.now() : ''))),
+        useFolders ? Promise.resolve(window.takeEarly && window.takeEarly('/api/folders')).then((early) => early || fetch('/api/folders?t=' + Date.now(), { cache: 'no-store' })).catch(() => null) : null,
       ]);
       if (folderResponse && folderResponse.ok) folderState = { custom: [], names: {}, dismissed: [], assign: {}, ...(await folderResponse.json().catch(() => ({}))) };
       const data = await response.json();

@@ -12,7 +12,7 @@ const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
 const { getSession, isAdminSession, modIds, mayReview, reviewScope } = require('./_session');
 const { BOSSES: BOSS_DATA } = require('../boss-data.js');
-const { readList } = require('./_subs');
+const { readList, bossesWithData, noteBoss } = require('./_subs');
 
 const BOSSES = Object.keys(BOSS_DATA);
 const MAX_LISTED = 100; // how many pictures a boss page shows
@@ -56,8 +56,7 @@ module.exports = async function handler(req, res) {
       const scope = await reviewScope(req);
       if (!scope) return res.status(200).json({ bosses: {} });
       // only bosses that have a list of pictures or marks saved (found by their database keys, so nothing saved earlier is missed)
-      const [subKeys, itemKeys] = await Promise.all([redis('KEYS', 'lbb:subs:*').catch(() => []), redis('KEYS', 'lbb:items:*').catch(() => [])]);
-      const have = new Set([...(subKeys || []).map((k) => k.slice('lbb:subs:'.length)), ...(itemKeys || []).map((k) => k.slice('lbb:items:'.length))]);
+      const have = await bossesWithData(BOSSES);
       const counts = {};
       await Promise.all(BOSSES.filter((b) => have.has(b)).map(async (boss) => {
         let waiting = 0;
@@ -73,9 +72,8 @@ module.exports = async function handler(req, res) {
     // ?all=1 (main page): every boss's submissions together, newest first
     if (req.method === 'GET' && req.query && req.query.all) {
       // only bosses that have a list of posts saved
-      const used = new Set(((await redis('KEYS', 'lbb:subs:*').catch(() => [])) || []).map((k) => k.slice('lbb:subs:'.length)));
+      const [used, visible, mods] = await Promise.all([bossesWithData(BOSSES), postFilter(req), modIds()]); // all at once
       const lists = await Promise.all(BOSSES.filter((b) => used.has(b)).map(async (b) => (await readList('lbb:subs:' + b, MAX_ALL)).map((entry) => ({ ...entry, boss: b }))));
-      const [visible, mods] = await Promise.all([postFilter(req), modIds()]);
       const all = lists.flat().filter(visible).sort((a, b) => b.time - a.time).slice(0, MAX_ALL);
       res.setHeader('Cache-Control', 'private, no-store'); // different for every team, so it must not be shared
       return res.status(200).json({ submissions: all.map((entry) => publicFields(entry, mods)) });
@@ -148,6 +146,7 @@ module.exports = async function handler(req, res) {
     await redis('SET', 'lbb:thumb:' + newId, thumb);
     await redis('SET', 'lbb:sub:' + newId, JSON.stringify(details));
     await redis('LPUSH', listKey, newId);
+    await noteBoss(boss);
     return res.status(200).json({ ok: true, id: newId, status: details.status });
   } catch (error) {
     return res.status(500).json({ error: error.message });

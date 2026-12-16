@@ -15,4 +15,16 @@ async function readList(listKey, count) {
   }).filter(Boolean);
 }
 
-module.exports = { readList };
+// Which bosses have saved pictures or marks. Kept in a set so no scan of the whole database is needed; the first time (or after a reset) the set is built from the database keys.
+async function bossesWithData(known) {
+  if (!(await redis('GET', 'lbb:boss-index-ready'))) {
+    const keys = [...((await redis('KEYS', 'lbb:subs:*')) || []).map((k) => k.slice('lbb:subs:'.length)), ...((await redis('KEYS', 'lbb:items:*')) || []).map((k) => k.slice('lbb:items:'.length))];
+    const wanted = keys.filter((b) => known.includes(b));
+    if (wanted.length) await redis('SADD', 'lbb:boss-index', ...wanted);
+    await redis('SET', 'lbb:boss-index-ready', '1');
+  }
+  return new Set(((await redis('SMEMBERS', 'lbb:boss-index')) || []).filter((b) => known.includes(b)));
+}
+const noteBoss = (boss) => redis('SADD', 'lbb:boss-index', boss).catch(() => {});
+
+module.exports = { readList, bossesWithData, noteBoss };
