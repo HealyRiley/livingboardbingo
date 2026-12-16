@@ -276,7 +276,7 @@ function ease() {
   draw();
   if (zoom !== targetZoom) requestAnimationFrame(ease); else easing = false;
 }
-svg.addEventListener('wheel', (e) => {
+function onBoardWheel(e) {
   if (!e.ctrlKey) return; // a plain scroll wheel scrolls the page; hold Ctrl (or pinch on a trackpad) to zoom the board
   e.preventDefault();
   const step = Math.max(-60, Math.min(60, e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY)); // slow: one notch is about a third more or less
@@ -288,7 +288,15 @@ svg.addEventListener('wheel', (e) => {
   const py = view.y + (e.clientY - box.top - (box.height - view.h * fit) / 2) / fit;
   anchor = { px, py, fx: (px - view.x) / view.w, fy: (py - view.y) / view.h };
   if (!easing) { easing = true; requestAnimationFrame(ease); }
-}, { passive: false });
+}
+// A wheel listener that can cancel the page scroll makes the browser wait for it before every scroll step, which is what made scrolling down the page laggy over the board.
+// So it is only attached while Ctrl is held down.
+let wheelArmed = false;
+const armWheel = () => { if (!wheelArmed) { wheelArmed = true; svg.addEventListener('wheel', onBoardWheel, { passive: false }); } };
+const disarmWheel = () => { if (wheelArmed) { wheelArmed = false; svg.removeEventListener('wheel', onBoardWheel); } };
+window.addEventListener('keydown', (e) => { if (e.key === 'Control') armWheel(); });
+window.addEventListener('keyup', (e) => { if (e.key === 'Control') disarmWheel(); });
+window.addEventListener('blur', disarmWheel);
 
 
 // ---- Completed tiles: shaded in the colour of each team that finished them ----
