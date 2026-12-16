@@ -447,7 +447,12 @@
   const note = document.createElement('p');
   note.className = 'map-note';
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-  const cloudIcon = () => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,3 30,3 39,18 30,33 10,33 1,18" fill="#8b8d90" stroke="#6c6e71" stroke-width="2.5" stroke-dasharray="3 2" stroke-linejoin="round"/></svg>'; // the fog tool: a grey hexagon with a rough edge
+  const cloudIcon = () => // the fog tool: a puff of mist, exaggerated so it reads at a glance
+    '<svg viewBox="0 0 40 36" width="40" height="36"><defs><filter id="fog-icon" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="5" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="7" xChannelSelector="R" yChannelSelector="G" result="r"/>' +
+    '<feGaussianBlur in="r" stdDeviation="1.1" result="s"/><feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" seed="11" result="m"/>' +
+    '<feColorMatrix in="m" type="matrix" values="0.9 0 0 0 0.45  0.9 0 0 0 0.45  0.9 0 0 0 0.48  0 0 0 0 1" result="g"/><feBlend in="g" in2="s" mode="multiply" result="b"/><feComposite in="b" in2="s" operator="in"/></filter></defs>' +
+    '<g filter="url(#fog-icon)" fill="#f2f2f4"><ellipse cx="20" cy="19" rx="16" ry="9"/><circle cx="12" cy="17" r="7.5"/><circle cx="22" cy="13" r="8"/><circle cx="29" cy="19" r="7"/><circle cx="16" cy="23" r="6.5"/><circle cx="26" cy="24" r="5.5"/></g></svg>';
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
   const eraserIcon = '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M5 22 L18 7 L33 18 L22 31 L10 31 Z" fill="#f0a8b8" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M13 16 L26 26" stroke="#000" stroke-width="2"/></svg>';
 
