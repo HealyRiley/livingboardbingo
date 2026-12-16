@@ -81,7 +81,7 @@
     ['feColorMatrix', { in: 'swirl', type: 'matrix', values: '0.38 0 0 0 0.82  0.38 0 0 0 0.82  0.38 0 0 0 0.83  0 0 0 0 1', result: 'mottle' }],
     ['feBlend', { in: 'mottle', in2: 'speckled', mode: 'multiply', result: 'speckled2' }],
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.012 0.02', numOctaves: '2', seed: '2', result: 'patches' }],
-    ['feColorMatrix', { in: 'patches', type: 'matrix', values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.35 0 0 0 0.82', result: 'thickness' }],
+    ['feColorMatrix', { in: 'patches', type: 'matrix', values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0 1', result: 'thickness' }],
     ['feComposite', { in: 'speckled2', in2: 'thickness', operator: 'arithmetic', k1: '1', k2: '0', k3: '0', k4: '0', result: 'misty' }],
     ['feComposite', { in: 'misty', in2: 'soft', operator: 'in' }],
   ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
@@ -98,7 +98,7 @@
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
     const tint = organiser ? tinted(colourOf(f.team)) : FOG_GREY; // in a team viewer the mist is faintly the team's colour, so you can tell which view you are in
     g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: tint, stroke: tint, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
-    if (organiser) g.setAttribute('opacity', '0.92'); // organisers can still see what is under it
+    if (organiser) g.setAttribute('opacity', '0.7'); // organisers can still see what is under it
     return g;
   }
 
