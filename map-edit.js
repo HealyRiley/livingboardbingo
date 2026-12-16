@@ -147,6 +147,10 @@
       shown.length = 0;
       cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: scramble(col, row) % CLOUDS.length, col, row }));
     }
+    shown.filter((f) => f.cover).forEach((f) => { // under the clouds of a full cover, a plain shaded hexagon each, so not even a speck of tile can show where the clouds meet
+      const { x, y } = hexAt(f.col, f.row);
+      fogLayer.appendChild(make('polygon', { points: corners(x, y, SIZE + 1), fill: '#ddd2b6', 'pointer-events': 'none' }));
+    });
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
