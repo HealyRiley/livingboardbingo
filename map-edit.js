@@ -65,39 +65,24 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  const CLOUDS = CLOUD_SPRITES; // the four pixel clouds traced from the reference sheet (cloud-sprites.js)
-  // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
-  const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
-  // Each pixel cloud is drawn stretched to cover about one hexagon (CLOUD_W by CLOUD_H, centred), as one path per colour
-  const CLOUD_W = 130, CLOUD_H = 106, CLOUD_CELLS = {};
-  function cloudPixels(style) {
-    const look = style % CLOUDS.length;
-    if (CLOUD_CELLS[look]) return CLOUD_CELLS[look];
-    const rows = CLOUDS[look], w = rows[0].length, h = rows.length, kx = CLOUD_W / w, ky = CLOUD_H / h;
-    const names = { e: 'edge', s: 'shade', m: 'mid', l: 'light' };
-    const layers = { edge: '', shade: '', mid: '', light: '', curl: '' };
-    const f = (n) => +n.toFixed(2);
-    rows.forEach((row, y) => {
-      let x = 0;
-      while (x < w) {
-        const ch = row[x];
-        let end = x;
-        while (end + 1 < w && row[end + 1] === ch) end++;
-        if (names[ch]) layers[names[ch]] += 'M' + f(x * kx - CLOUD_W / 2) + ' ' + f(y * ky - CLOUD_H / 2) + 'h' + f((end - x + 1) * kx + 0.3) + 'v' + f(ky + 0.3) + 'h-' + f((end - x + 1) * kx + 0.3) + 'z';
-        x = end + 1;
-      }
-    });
-    return (CLOUD_CELLS[look] = layers);
-  }
-  function cloud(f, organiser) {
+  // Fog of war: a solid grey hexagon the size of its tile. One filter on the whole fog layer roughens and blurs the outer edge and adds grain, so touching tiles merge into one mass.
+  const FOG_GREY = '#8b8d90';
+  const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: -400, y: -400, width: 3600, height: 3200, 'color-interpolation-filters': 'sRGB' });
+  [
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.045', numOctaves: '3', seed: '4', result: 'wobble' }],
+    ['feDisplacementMap', { in: 'SourceGraphic', in2: 'wobble', scale: '16', xChannelSelector: 'R', yChannelSelector: 'G', result: 'rough' }],
+    ['feGaussianBlur', { in: 'rough', stdDeviation: '2.6', result: 'soft' }],
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.85', numOctaves: '2', seed: '9', result: 'grain' }],
+    ['feColorMatrix', { in: 'grain', type: 'matrix', values: '0.9 0 0 0 0.45  0.9 0 0 0 0.45  0.9 0 0 0 0.45  0 0 0 0 1', result: 'grey' }],
+    ['feBlend', { in: 'grey', in2: 'soft', mode: 'multiply', result: 'speckled' }],
+    ['feComposite', { in: 'speckled', in2: 'soft', operator: 'in' }],
+  ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
+  defs.appendChild(fogFilter);
+  fogLayer.setAttribute('filter', 'url(#fog-grain)');
+  function cloud(f, organiser) { // (the name is kept from when the fog was clouds)
     const { x, y } = hexAt(f.col, f.row);
-    const px = cloudPixels(f.style || 0);
-    const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
-    const edge = organiser ? colourOf(f.team) : '#7e8a90'; // organisers get a team-coloured outline
-    const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
-    const body = make('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + flip + ' 1)' });
-    [['edge', edge], ['shade', '#c1dee6'], ['mid', '#e3eff5'], ['light', '#ffffff'], ['curl', '#7e8a90']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
-    g.appendChild(body);
+    const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
+    g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: FOG_GREY, stroke: organiser ? colourOf(f.team) : FOG_GREY, 'stroke-width': organiser ? 5 : 1, 'stroke-linejoin': 'round' }));
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
   }
@@ -132,7 +117,7 @@
     if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, every tile is under fog; team tiles get no cloud of their own, only the edges that neighbouring clouds overlap
       const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
       shown.length = 0;
-      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: scramble(col, row) % CLOUDS.length, col, row }));
+      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: 0, col, row }));
     }
     // in a full cover the four team tiles stay clear: the clouds of their neighbours may only lap over their edges
     defs.querySelectorAll('#fog-hole').forEach((m) => m.remove());
@@ -441,10 +426,7 @@
   const note = document.createElement('p');
   note.className = 'map-note';
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
-  const cloudIcon = () => { // a small pixel-art cloud, the same look as the fog on the board
-    const px = cloudPixels(0);
-    return '<svg viewBox="-80 -64 160 128" width="44" height="36" shape-rendering="crispEdges">' + [['edge', '#7e8a90'], ['shade', '#c1dee6'], ['mid', '#e3eff5'], ['light', '#ffffff']].map(([n, c]) => '<path d="' + px[n] + '" fill="' + c + '"/>').join('') + '</svg>';
-  };
+  const cloudIcon = () => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,3 30,3 39,18 30,33 10,33 1,18" fill="#8b8d90" stroke="#6c6e71" stroke-width="2.5" stroke-dasharray="3 2" stroke-linejoin="round"/></svg>'; // the fog tool: a grey hexagon with a rough edge
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
   const eraserIcon = '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M5 22 L18 7 L33 18 L22 31 L10 31 Z" fill="#f0a8b8" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M13 16 L26 26" stroke="#000" stroke-width="2"/></svg>';
 
