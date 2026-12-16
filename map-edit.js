@@ -79,7 +79,6 @@
     const { puffs, lines } = CLOUDS[(f.style || 0) % CLOUDS.length];
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
     const edge = organiser ? colourOf(f.team) : '#dccb9f'; // organisers get a team-coloured outline
-    g.appendChild(make('ellipse', { cx: x, cy: y + 44, rx: 46, ry: 7, fill: 'rgba(0, 0, 0, .22)' })); // soft shadow under it
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 4, fill: edge })));
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: '#fff4d6' })));
@@ -116,7 +115,14 @@
 
     fogLayer.textContent = '';
     defs.querySelectorAll('clipPath[id^="fogclip-"]').forEach((c) => c.remove());
-    const shown = organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog; // organisers only see fog inside a team viewer
+    const shown = (organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog).slice(); // organisers only see fog inside a team viewer
+    if (!organiser && !me.loggedIn) { // visitors who haven't logged in with Discord see every tile under fog except the team tiles
+      const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
+      shown.length = 0;
+      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
+    }
+    if (!organiser && !me.loggedIn) svg.insertBefore(homeLayer, overlay); // team tiles stay clear of the cover
+    else svg.insertBefore(homeLayer, tileLayer);
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
