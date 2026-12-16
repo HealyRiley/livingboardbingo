@@ -252,16 +252,18 @@
   previewLine.setAttribute('visibility', 'hidden');
   overlay.appendChild(previewLine);
 
-  // Fog of war can be painted: hold the mouse down and drag over tiles; everything touched is saved in one go when you let go
+  // Fog of war can be painted: hold the mouse down and drag over tiles. Tiles without fog get it, tiles that already have it lose it;
+  // everything touched is saved in one go when you let go
   let painting = null;
   function paintAt(p) {
     const cell = snap(p);
-    if (!cell) return;
+    if (!cell || !hasTile(cell.col, cell.row)) return;
     const key = cell.col + ',' + cell.row;
-    if (painting.cells.has(key) || !allowed('fog', cell)) return;
-    const mark = make('polygon', { points: hexAt(cell.col, cell.row).points, fill: 'rgba(255, 244, 214, .6)', stroke: '#dccb9f', 'stroke-width': 3 });
+    if (painting.cells.has(key)) return; // each tile is only touched once per drag
+    const existing = map.fog.find((f) => f.team === painting.team && f.col === cell.col && f.row === cell.row);
+    const mark = make('polygon', { points: hexAt(cell.col, cell.row).points, fill: existing ? 'rgba(255, 70, 70, .45)' : 'rgba(255, 244, 214, .6)', stroke: existing ? '#ff6b6b' : '#dccb9f', 'stroke-width': 3 });
     overlay.appendChild(mark);
-    painting.cells.set(key, { col: cell.col, row: cell.row, mark });
+    painting.cells.set(key, { col: cell.col, row: cell.row, mark, removeId: existing ? existing.id : null });
   }
   function paintTo(p) {
     const from = painting.last;
@@ -317,7 +319,7 @@
       setTimeout(() => { justPainted = false; }, 0);
       const list = [...cells.values()];
       list.forEach((c) => c.mark.remove());
-      if (list.length) act({ action: 'addFogMany', team, cells: list.map(({ col, row }) => ({ col, row })) });
+      if (list.length) act({ action: 'addFogMany', team, cells: list.filter((c) => !c.removeId).map(({ col, row }) => ({ col, row })), remove: list.filter((c) => c.removeId).map((c) => c.removeId) });
     } else if (drawing) {
       const { from, team } = drawing;
       const to = toSvg(e);
