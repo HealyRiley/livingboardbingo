@@ -361,7 +361,7 @@ svg.addEventListener('wheel', (e) => {
   function drawMarks() {
     Object.entries(bossTiles).forEach(([id, t]) => {
       if (!waiting[id]) return;
-      const mark = make('text', { class: 'pending-mark', x: t.x + SIZE * 0.5, y: t.y - hexHeight * 0.18 }, '!');
+      const mark = make('text', { class: 'pending-mark', x: t.x, y: t.y }, '!');
       mark.appendChild(make('title', {}, waiting[id] + ' awaiting approval'));
       t.link.appendChild(mark);
     });
