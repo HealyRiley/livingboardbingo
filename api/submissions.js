@@ -11,6 +11,7 @@ const { redis } = require('./_redis');
 const { canModerate } = require('./_admin');
 const { getSession, isAdminSession, modIds, mayReview, reviewScope } = require('./_session');
 const { BOSSES: BOSS_DATA } = require('../boss-data.js');
+const { readList } = require('./_subs');
 
 const BOSSES = Object.keys(BOSS_DATA);
 const MAX_LISTED = 100; // how many pictures a boss page shows
@@ -30,20 +31,6 @@ function parsePicture(dataUrl, maxLength) {
   const start = Buffer.from(data.slice(0, 8), 'base64');
   if (start[0] !== FORMATS[type][0] || start[1] !== FORMATS[type][1]) return null;
   return type + '|' + data;
-}
-
-// The list holds picture ids; each picture's details are stored under its own key.
-// (Pictures from before approvals existed are stored in the list as JSON and count as approved.)
-async function readList(listKey, count) {
-  const rows = (await redis('LRANGE', listKey, 0, count - 1)) || [];
-  const ids = rows.map((row) => (row.startsWith('{') ? null : row));
-  const details = ids.some(Boolean) ? await redis('MGET', ...ids.filter(Boolean).map((id) => 'lbb:sub:' + id)) : [];
-  let next = 0;
-  return rows.map((row, i) => {
-    if (!ids[i]) return { row, ...JSON.parse(row), status: 'approved' };
-    const stored = details[next++];
-    return stored ? { row, ...JSON.parse(stored) } : null;
-  }).filter(Boolean);
 }
 
 // Players only see their own team's posts; the admin and Event Coordinators see everything.

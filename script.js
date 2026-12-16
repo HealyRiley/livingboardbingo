@@ -353,3 +353,36 @@ svg.addEventListener('wheel', (e) => {
   if (window.whoAmI) window.whoAmI.then((who) => { me = who; });
   setInterval(() => { if (!document.hidden) load(); }, 30000);
 })();
+
+// ---- A yellow "!" on boss tiles that have pictures or item marks waiting for approval ----
+// Only the admin, Event Coordinators and moderators see these (moderators only for their own team's posts).
+(() => {
+  let waiting = {}; // boss id -> how many are waiting
+  function drawMarks() {
+    Object.entries(bossTiles).forEach(([id, t]) => {
+      if (!waiting[id]) return;
+      const mark = make('text', { class: 'pending-mark', x: t.x + SIZE * 0.5, y: t.y - hexHeight * 0.18 }, '!');
+      mark.appendChild(make('title', {}, waiting[id] + ' awaiting approval'));
+      t.link.appendChild(mark);
+    });
+  }
+  const previous = window.onBossTilesDrawn;
+  window.onBossTilesDrawn = () => { if (previous) previous(); drawMarks(); };
+  async function load() {
+    try {
+      const response = await fetch('/api/pending?t=' + Date.now(), { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) return;
+      if (JSON.stringify(data.bosses) === JSON.stringify(waiting)) return;
+      waiting = data.bosses || {};
+      document.querySelectorAll('.pending-mark').forEach((m) => m.remove());
+      drawMarks();
+    } catch (e) { /* try again next time */ }
+  }
+  window.whoAmI.then((me) => {
+    if (!me.canReview) return;
+    load();
+    setInterval(() => { if (!document.hidden) load(); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  });
+})();
