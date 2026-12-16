@@ -439,7 +439,7 @@
   bossButton.type = 'button';
   bossButton.className = 'boss-tab-button';
   bossButton.hidden = true;
-  bossButton.innerHTML = '<span>Boss tiles</span>';
+  bossButton.innerHTML = '<span><img src="max-cape.png" alt=""><b style="font-weight:normal">Boss tiles</b></span>';
   const bossTab = document.createElement('aside');
   bossTab.className = 'boss-tab';
   bossTab.hidden = true;

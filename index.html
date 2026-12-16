@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Living Board Bingo</title>
-<link rel="stylesheet" href="feed.css?v=5">
+<link rel="stylesheet" href="feed.css?v=6">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
   @font-face { font-family: 'RuneScape Plain 12'; src: url('fonts/runescape-plain-12.ttf') format('truetype'); font-display: swap; }
@@ -59,7 +59,8 @@
   .boss-tab-button { position: static; display: block; margin: 8px auto; width: 170px; height: 147px; border: 0; padding: 0; cursor: pointer; background: #c9a24a; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
   .boss-tab-button[hidden] { display: none; }
   .boss-tab-button.floating { position: absolute; margin: 0; z-index: 6; }
-  .boss-tab-button span { display: flex; align-items: center; justify-content: center; position: absolute; inset: 5px; background: #3a2f1c; color: #ffff00; font: inherit; font-size: 30px; text-shadow: 2px 2px 0 #000; text-align: center; line-height: 1; padding: 0 22px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .boss-tab-button span { display: flex; align-items: center; justify-content: center; position: absolute; inset: 5px; background: #3a2f1c; color: #ffff00; font: inherit; font-size: 24px; text-shadow: 2px 2px 0 #000; text-align: center; line-height: 1; padding: 0 22px 10px; flex-direction: column; gap: 4px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .boss-tab-button img { height: 76px; width: auto; image-rendering: auto; pointer-events: none; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.6)); }
   .boss-tab-button:hover span { background: #5b4a30; }
   body.boss-tab-open { padding-right: 372px; }
   body.boss-tab-open .top { right: 388px; }
@@ -140,7 +141,7 @@
 <script src="auth.js?v=5"></script>
 <script src="boss-data.js?v=3"></script>
 <script src="script.js?v=10"></script>
-<script src="map-edit.js?v=9"></script>
+<script src="map-edit.js?v=10"></script>
 <script src="roster.js?v=6"></script>
 <script src="feed.js?v=6"></script>
 <script src="main-feed.js?v=6"></script>

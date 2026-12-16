@@ -42,3 +42,6 @@ button.pending-text:hover { color: #ffff00; }
 .boss-tag { position: absolute; top: 4px; left: 4px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 2px 4px; line-height: 1; font-size: 16px; color: #fff; text-shadow: 1px 1px 0 #000; background: rgba(0, 0, 0, .55); border-radius: 3px; pointer-events: none; }
 .shot.has-team:not(.pending) .boss-tag { top: 10px; left: 10px; }
 .boss-tag img { width: 21px !important; height: 18px !important; border-radius: 0 !important; object-fit: cover; background: #3b3b3b; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); flex: none; }
+
+/* Everything on the site uses the OSRS font, including buttons, boxes and anything inside them */
+button, input, textarea, select, option, button * { font-family: 'RuneScape Plain 12', Arial, sans-serif; }
