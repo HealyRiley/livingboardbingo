@@ -213,10 +213,10 @@ renderHomes({});
 const everything = tiles.concat(TEAMS);
 const xs = everything.map((t) => centre(t.col, t.row).x);
 const ys = everything.map((t) => centre(t.col, t.row).y);
-const minX = Math.min(...xs) - SIZE - 60;
-const maxX = Math.max(...xs) + SIZE + 60;
-const minY = Math.min(...ys) - hexHeight / 2 - 60;
-const maxY = Math.max(...ys) + hexHeight / 2 + 60;
+const minX = Math.min(...xs) - SIZE * 2.6 - 60;
+const maxX = Math.max(...xs) + SIZE * 2.6 + 60;
+const minY = Math.min(...ys) - hexHeight * 1.5 - 60;
+const maxY = Math.max(...ys) + hexHeight * 1.5 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
 
 // ---- Ctrl + scroll wheel over the board zooms the island in and out (towards the mouse) ----

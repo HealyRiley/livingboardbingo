@@ -39,7 +39,7 @@
   for (let col = -4; col < COLUMNS + 4; col++) {
     for (let row = -4; row < ROWS + 4; row++) {
       const { x, y } = centre(col, row);
-      if (x > full.x + SIZE * 0.6 && x < full.x + full.w - SIZE * 0.6 && y > full.y + hexHeight * 0.6 && y < full.y + full.h - hexHeight * 0.6) spots.push({ col, row, x, y });
+      if (x > full.x + SIZE * 0.3 && x < full.x + full.w - SIZE * 0.3 && y > full.y + hexHeight * 0.3 && y < full.y + full.h - hexHeight * 0.3) spots.push({ col, row, x, y });
     }
   }
   const snap = (p) => {
