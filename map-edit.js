@@ -70,12 +70,11 @@
     const angle = (turn + (360 / count) * i) * Math.PI / 180, r = puffR + (i % 2 ? wobble : 0), d = dist - (i % 2 ? wobble / 2 : 0);
     return [Math.round(Math.cos(angle) * d), Math.round(Math.sin(angle) * d), r];
   });
-  const CLOUDS = [
-    { puffs: [[0, 0, 49], ...ring(9, 10, 14, 43, 0), [-14, -8, 20], [14, -4, 18], [0, 14, 16]] },
-    { puffs: [[0, 0, 49], ...ring(7, 25, 18, 40, 2), [-16, -12, 19], [12, 8, 20]] },
-    { puffs: [[0, 0, 49], ...ring(8, 0, 13, 43, 5), [-8, -14, 22], [16, 10, 15], [-18, 12, 14]] },
-    { puffs: [[0, 0, 49], ...ring(10, 18, 12, 44, 2), [0, -6, 24], [-20, 10, 12], [20, 14, 12]] },
-    { puffs: [[0, 0, 49], ...ring(6, 40, 19, 38, 0), [-12, -10, 20], [16, -6, 16], [-4, 16, 18]] },
+  const CLOUDS = [ // four looks after the pixel cloud sheet: two curly "scroll" clouds and two puffy ones with a curl or two
+    { puffs: [[0, 0, 49], ...ring(7, 15, 16, 41, 0), [-18, -6, 20], [16, -10, 18], [2, 16, 18]], swirls: [[-16, -8, 22, 1, 0.55], [18, 4, 20, -1, 0.05]] },
+    { puffs: [[0, 0, 49], ...ring(5, 70, 18, 40, 3), [-14, 4, 21], [14, -8, 19]], swirls: [[-4, -10, 23, -1, 0.3], [16, 12, 17, 1, 0.8]] },
+    { puffs: [[0, 0, 49], ...ring(8, 0, 14, 43, 4), [-8, -12, 22], [16, 10, 16], [-18, 12, 14]], swirls: [[8, 0, 20, 1, 0.45]] },
+    { puffs: [[0, 0, 49], ...ring(9, 10, 14, 43, 0), [0, -6, 24], [-20, 10, 12], [20, 14, 12]], swirls: [[-6, 4, 20, -1, 0.9]] },
   ];
   // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
   const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
@@ -84,26 +83,34 @@
   function cloudPixels(style, PX = PX0) {
     const look = style % CLOUDS.length, key = look + '@' + PX;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
-    const { puffs } = CLOUDS[look];
+    const { puffs, swirls } = CLOUDS[look];
+    const curl = new Set(); // grid cells along each little spiral (the curls inside the clouds)
+    (swirls || []).forEach(([sx, sy, sr, dir, rot]) => {
+      for (let i = 0; i <= 160; i++) {
+        const t = i / 160, ang = (rot + dir * t * 1.25) * Math.PI * 2, rad = sr * (1 - 0.8 * t);
+        curl.add(Math.floor((sx + Math.cos(ang) * rad) / PX) + ',' + Math.floor((sy + Math.sin(ang) * rad) / PX));
+      }
+    });
     const inside = (cx, cy, grow, dx, dy, shrink) => puffs.some(([px, py, r]) => {
       const rr = Math.max(r * 0.3, r - shrink * (r > 45 ? 2.2 : 0.55)); // the big core is shrunk more, so the bumps stand out
       const ex = (cx - (px + dx) * STRETCH_X) / (rr * STRETCH_X + grow), ey = (cy - (py + dy) * STRETCH_Y) / (rr * STRETCH_Y + grow);
       return ex * ex + ey * ey <= 1;
     });
-    const layers = { edge: '', shade: '', mid: '', light: '' };
+    const layers = { edge: '', shade: '', mid: '', light: '', curl: '' };
     for (let gy = -Math.ceil(76 / PX); gy < Math.ceil(76 / PX); gy++) {
-      const runs = { edge: null, shade: null, mid: null, light: null };
+      const runs = { edge: null, shade: null, mid: null, light: null, curl: null };
       const flush = (name, row) => { const r = runs[name]; if (r) layers[name] += 'M' + r.x + ' ' + row + 'h' + r.w + 'v' + PX + 'h-' + r.w + 'z'; runs[name] = null; };
       for (let gx = -Math.ceil(92 / PX); gx <= Math.ceil(92 / PX); gx++) {
         const cx = gx * PX + PX / 2, cy = gy * PX + PX / 2;
         let name = null;
         if (inside(cx, cy, 0, 0, 0, 0)) name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
         else if (inside(cx, cy, PX * 0.95, 0, 0, 0)) name = 'edge';
-        for (const n of ['edge', 'shade', 'mid', 'light']) {
+        if (name && name !== 'edge' && curl.has(gx + ',' + gy)) name = 'curl';
+        for (const n of ['edge', 'shade', 'mid', 'light', 'curl']) {
           if (n === name) { if (runs[n]) runs[n].w += PX; else runs[n] = { x: gx * PX, w: PX }; } else flush(n, gy * PX);
         }
       }
-      for (const n of ['edge', 'shade', 'mid', 'light']) flush(n, gy * PX);
+      for (const n of ['edge', 'shade', 'mid', 'light', 'curl']) flush(n, gy * PX);
     }
     return (CLOUD_CELLS[key] = layers);
   }
@@ -114,7 +121,7 @@
     const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
     const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + flip + ' 1)' });
-    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
+    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6'], ['curl', '#c2b28a']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
