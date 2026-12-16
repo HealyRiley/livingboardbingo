@@ -90,8 +90,8 @@
   function cloud(f, organiser) { // (the name is kept from when the fog was clouds)
     const { x, y } = hexAt(f.col, f.row);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
-    g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: FOG_GREY, stroke: organiser ? colourOf(f.team) : FOG_GREY, 'stroke-width': organiser ? 5 : 1, 'stroke-linejoin': 'round' }));
-    if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
+    g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: FOG_GREY, stroke: FOG_GREY, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+    if (organiser) g.setAttribute('opacity', '0.92'); // organisers can still see what is under it
     return g;
   }
 
