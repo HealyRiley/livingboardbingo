@@ -209,6 +209,8 @@
       if (!response.ok) { error.textContent = data.error || 'Something went wrong.'; return; }
       overlay.remove();
       me.team = team;
+      if (team === 'coord') { location.reload(); return; } // coordinators get the organiser tools
+      document.dispatchEvent(new Event('teamjoined'));
       shown = '';
       load(true);
     }

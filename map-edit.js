@@ -116,13 +116,12 @@
     fogLayer.textContent = '';
     defs.querySelectorAll('clipPath[id^="fogclip-"]').forEach((c) => c.remove());
     const shown = (organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog).slice(); // organisers only see fog inside a team viewer
-    if (!organiser && !me.loggedIn) { // visitors who haven't logged in with Discord see every tile under fog except the team tiles
+    if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, the whole map is under fog, team tiles included
       const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
+      TEAMS.forEach((_, i) => { const spot = homePosition(i, map.homes); if (spot) cells.push([spot.col, spot.row]); });
       shown.length = 0;
       cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
     }
-    if (!organiser && !me.loggedIn) svg.insertBefore(homeLayer, overlay); // team tiles stay clear of the cover
-    else svg.insertBefore(homeLayer, tileLayer);
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
@@ -559,6 +558,7 @@
     } else { bossButton.style.left = bossButton.style.top = ''; }
   }
   window.addEventListener('resize', layout);
+  document.addEventListener('teamjoined', () => { load.last = ''; load(); }); // fog is revealed once a team's password has been entered
   document.addEventListener('viewteamchange', () => { if (mapArrived && meArrived) { render(); layout(); } });
   window.whoAmI.then((who) => {
     me = who;
