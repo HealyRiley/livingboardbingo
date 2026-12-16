@@ -93,10 +93,10 @@
     const { x, y } = hexAt(f.col, f.row);
     const px = cloudPixels(f.style || 0);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
-    const edge = organiser ? colourOf(f.team) : '#9a9488'; // organisers get a team-coloured outline
+    const edge = organiser ? colourOf(f.team) : '#7e8a90'; // organisers get a team-coloured outline
     const flip = (scramble(f.col, f.row) >>> 5) & 1 ? -1 : 1; // half of them face the other way
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + flip + ' 1)' });
-    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6'], ['curl', '#9a9488']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
+    [['edge', edge], ['shade', '#c1dee6'], ['mid', '#e3eff5'], ['light', '#ffffff'], ['curl', '#7e8a90']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
@@ -443,7 +443,7 @@
   const hex = (fill, stroke) => '<svg viewBox="0 0 40 36" width="40" height="36"><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5" stroke-linejoin="round"/></svg>';
   const cloudIcon = () => { // a small pixel-art cloud, the same look as the fog on the board
     const px = cloudPixels(0);
-    return '<svg viewBox="-80 -64 160 128" width="44" height="36" shape-rendering="crispEdges">' + [['edge', '#b8a77e'], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].map(([n, c]) => '<path d="' + px[n] + '" fill="' + c + '"/>').join('') + '</svg>';
+    return '<svg viewBox="-80 -64 160 128" width="44" height="36" shape-rendering="crispEdges">' + [['edge', '#7e8a90'], ['shade', '#c1dee6'], ['mid', '#e3eff5'], ['light', '#ffffff']].map(([n, c]) => '<path d="' + px[n] + '" fill="' + c + '"/>').join('') + '</svg>';
   };
   const pencilIcon = (fill) => '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M6 30 L8 22 L26 4 L34 12 L16 30 Z" fill="' + fill + '" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M8 22 L16 30 L6 30 Z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
   const eraserIcon = '<svg viewBox="0 0 40 36" width="40" height="36"><path d="M5 22 L18 7 L33 18 L22 31 L10 31 Z" fill="#f0a8b8" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M13 16 L26 26" stroke="#000" stroke-width="2"/></svg>';
