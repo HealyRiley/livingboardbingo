@@ -68,7 +68,7 @@
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
   // Fog of war: a solid grey hexagon the size of its tile. One filter on the whole fog layer roughens and blurs the outer edge and adds grain, so touching tiles merge into one mass.
-  const FOG_GREY = '#d9dbde';
+  const FOG_GREY = '#efeff1';
   const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: -400, y: -400, width: 3600, height: 3200, 'color-interpolation-filters': 'sRGB' });
   [ // a drifting mist: wobbly soft edges, a little grain, and slow patches of thicker and thinner fog (never thin enough to see through)
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.055', numOctaves: '3', seed: '4', result: 'wobble' }],
@@ -77,9 +77,12 @@
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.8', numOctaves: '2', seed: '9', result: 'grain' }],
     ['feColorMatrix', { in: 'grain', type: 'matrix', values: '0.6 0 0 0 0.62  0.6 0 0 0 0.62  0.6 0 0 0 0.62  0 0 0 0 1', result: 'grey' }],
     ['feBlend', { in: 'grey', in2: 'soft', mode: 'multiply', result: 'speckled' }],
+    ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.022 0.03', numOctaves: '4', seed: '7', result: 'swirl' }],
+    ['feColorMatrix', { in: 'swirl', type: 'matrix', values: '0.38 0 0 0 0.82  0.38 0 0 0 0.82  0.38 0 0 0 0.83  0 0 0 0 1', result: 'mottle' }],
+    ['feBlend', { in: 'mottle', in2: 'speckled', mode: 'multiply', result: 'speckled2' }],
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.012 0.02', numOctaves: '2', seed: '2', result: 'patches' }],
     ['feColorMatrix', { in: 'patches', type: 'matrix', values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.35 0 0 0 0.82', result: 'thickness' }],
-    ['feComposite', { in: 'speckled', in2: 'thickness', operator: 'arithmetic', k1: '1', k2: '0', k3: '0', k4: '0', result: 'misty' }],
+    ['feComposite', { in: 'speckled2', in2: 'thickness', operator: 'arithmetic', k1: '1', k2: '0', k3: '0', k4: '0', result: 'misty' }],
     ['feComposite', { in: 'misty', in2: 'soft', operator: 'in' }],
   ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
   defs.appendChild(fogFilter);
