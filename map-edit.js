@@ -116,7 +116,7 @@
 
     fogLayer.textContent = '';
     defs.querySelectorAll('clipPath[id^="fogclip-"]').forEach((c) => c.remove());
-    const shown = organiser && viewing() ? map.fog.filter((f) => f.team === viewing()) : map.fog;
+    const shown = organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog; // organisers only see fog inside a team viewer
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
