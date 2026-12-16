@@ -70,7 +70,8 @@
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
   // Fog of war: a solid grey hexagon the size of its tile. One filter on the whole fog layer roughens and blurs the outer edge and adds grain, so touching tiles merge into one mass.
   const FOG_GREY = '#efeff1';
-  const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: -400, y: -400, width: 3600, height: 3200, 'color-interpolation-filters': 'sRGB' });
+  const fogFilter = make('filter', { id: 'fog-grain', filterUnits: 'userSpaceOnUse', x: full.x - 60, y: full.y - 60, width: full.w + 120, height: full.h + 120, // just the board, so the filter stays cheap
+    'color-interpolation-filters': 'sRGB' });
   [ // a drifting mist: wobbly soft edges, a little grain, and slow patches of thicker and thinner fog (never thin enough to see through)
     ['feTurbulence', { type: 'fractalNoise', baseFrequency: '0.055', numOctaves: '3', seed: '4', result: 'wobble' }],
     ['feDisplacementMap', { in: 'SourceGraphic', in2: 'wobble', scale: '46', xChannelSelector: 'R', yChannelSelector: 'G', result: 'rough' }],

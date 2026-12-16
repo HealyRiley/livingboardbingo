@@ -232,13 +232,9 @@ function clampView(x, y, w, h) {
   return { x: Math.min(Math.max(a, b), Math.max(Math.min(a, b), x)), y: Math.min(Math.max(c, d), Math.max(Math.min(c, d), y)) };
 }
 
-// The view is written to the page at most once per frame, and the heavy fog filter is switched off while the board is moving, so panning and zooming stay smooth
+// The view is written to the page at most once per frame, so panning and zooming stay smooth
 let framePending = false;
-let movingTimer;
 function draw() {
-  svg.classList.add('moving');
-  clearTimeout(movingTimer);
-  movingTimer = setTimeout(() => svg.classList.remove('moving'), 160);
   if (framePending) return;
   framePending = true;
   requestAnimationFrame(() => {
