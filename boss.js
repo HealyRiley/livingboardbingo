@@ -127,10 +127,49 @@ if (boss) {
       card.title = isHidden && me.isOrganiser ? 'Hidden from players' : '';
     });
   }
+  // ---- Instructions ----
+  // Text the admin and Event Coordinators write; everyone who opens this boss tile can read it
+  const instructions = document.getElementById('instructions');
+  const instructionsInput = document.getElementById('instructionsInput');
+  const instructionsText = document.getElementById('instructionsText');
+  const instructionsSave = document.getElementById('instructionsSave');
+  const instructionsStatus = document.getElementById('instructionsStatus');
+  let savedNote = '';
+  function showNote(text) {
+    savedNote = text || '';
+    if (me.isOrganiser) {
+      instructions.hidden = false;
+      instructionsInput.hidden = false;
+      instructionsSave.hidden = false;
+      instructionsText.hidden = true;
+      if (document.activeElement !== instructionsInput) instructionsInput.value = savedNote; // don't overwrite while typing
+    } else {
+      instructionsInput.hidden = true;
+      instructionsSave.hidden = true;
+      instructionsText.hidden = false;
+      instructionsText.textContent = savedNote;
+      instructions.hidden = !savedNote;
+    }
+  }
+  document.getElementById('instructionsButton').addEventListener('click', async () => {
+    try {
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setNote', boss: bossId, text: instructionsInput.value }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      savedNote = (data.notes || {})[bossId] || '';
+      instructionsInput.value = savedNote;
+      instructionsStatus.textContent = 'Saved.';
+    } catch (error) {
+      instructionsStatus.textContent = error.message;
+    }
+    setTimeout(() => { instructionsStatus.textContent = ''; }, 4000);
+  });
+
   async function loadHidden() {
     try {
       const data = await (await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
+      showNote((data.notes || {})[bossId]);
       applyHidden();
     } catch (e) { /* try again next time */ }
   }

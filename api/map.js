@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, setHome {team,col,row}, delHome {team},
-//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden},
+//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text},
 //          setHomes {homes}, addFog {col,row,team}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
@@ -23,7 +23,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], fog: map.fog || [], lines: map.lines || [] };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [] };
 }
 
 // What this visitor is allowed to see
@@ -37,7 +37,7 @@ async function viewFor(map, req, isOrganiser) {
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
     lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, fog, lines };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines };
 }
 
 module.exports = async function handler(req, res) {
@@ -105,6 +105,13 @@ module.exports = async function handler(req, res) {
         const key = body.boss + ':' + item;
         map.hidden = map.hidden.filter((k) => k !== key);
         if (body.hidden) map.hidden.push(key);
+        break;
+      }
+      case 'setNote': { // instructions shown above a boss's drops to everyone who opens it
+        if (!BOSSES[body.boss]) return bad('Bad boss.');
+        const text = String(body.text || '').replace(/\r/g, '').trim().slice(0, 1500);
+        map.notes = map.notes || {};
+        if (text) map.notes[body.boss] = text; else delete map.notes[body.boss];
         break;
       }
       case 'addFog':

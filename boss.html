@@ -23,6 +23,15 @@
   h1 { font-weight: normal; font-size: 48px; color: #ffff00; text-shadow: 2px 2px 0 #000; text-align: center; margin: 16px 0 8px; }
   .rule { width: 160px; height: 4px; margin: 0 auto 12px; background: #c9a24a; border-top: 1px solid #f0d68a; border-bottom: 1px solid #5b4416; }
   .note { text-align: center; color: #c8c8c8; margin: 0 0 24px; }
+  /* Instructions from the admin and Event Coordinators, above the drops */
+  .instructions { max-width: 640px; margin: 0 auto 22px; font-size: 16px; color: #fff; }
+  .instructions[hidden], .instructions [hidden] { display: none; }
+  .instructions-text { white-space: pre-wrap; text-align: center; line-height: 1.35; text-shadow: 1px 1px 0 #000; }
+  .instructions textarea { box-sizing: border-box; width: 100%; font: 16px 'RuneScape Plain 12', Arial, sans-serif; color: #fff; background: #2b2b2b; border: 2px solid #5b4a30; padding: 8px 10px; resize: vertical; text-align: center; }
+  .instructions textarea::placeholder { color: #8f8f8f; }
+  .instructions-save { text-align: center; margin-top: 6px; }
+  .instructions-save button { font: inherit; font-size: 16px; padding: 3px 12px; background: #6b6b6b; color: #fff; border: 2px solid #3a3a3a; cursor: pointer; }
+  #instructionsStatus { color: #ffff00; margin-left: 8px; }
   /* Unique items run down in columns of three */
   .items { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; grid-auto-columns: 200px; gap: 12px; justify-content: center; }
   .items.many { grid-template-rows: none; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fit, 200px); }
@@ -83,6 +92,11 @@
   <h1 id="title">Submissions</h1>
   <div class="rule"></div>
   <p class="note">Unique item drops. Add a screenshot of your drop in the Submissions box below.</p>
+  <div class="instructions" id="instructions" hidden>
+    <textarea id="instructionsInput" maxlength="1500" rows="3" placeholder="Instructions for everyone who opens this boss tile..." hidden></textarea>
+    <div class="instructions-text" id="instructionsText"></div>
+    <div class="instructions-save" id="instructionsSave" hidden><button type="button" id="instructionsButton">Save instructions</button> <span id="instructionsStatus"></span></div>
+  </div>
   <div class="items" id="items"></div>
   <h2>Submissions</h2>
   <div class="drop" id="drop">
@@ -98,6 +112,6 @@
 <script src="auth.js?v=5"></script>
 <script src="boss-data.js?v=3"></script>
 <script src="feed.js?v=6"></script>
-<script src="boss.js?v=6"></script>
+<script src="boss.js?v=7"></script>
 </body>
 </html>
