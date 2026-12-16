@@ -169,6 +169,7 @@
     if (!cell) return false;
     if (kind === 'blank') return !hasTile(cell.col, cell.row);
     if (kind === 'fog') return Boolean(viewing()) && hasTile(cell.col, cell.row) && !map.fog.some((f) => f.team === viewing() && f.col === cell.col && f.row === cell.row);
+    if (kind === 'newhome') return !hasTile(cell.col, cell.row);
     if (kind.startsWith('home:')) {
       const own = homeAt(cell.col, cell.row) === kind.slice(5);
       return own || !hasTile(cell.col, cell.row);
@@ -185,7 +186,12 @@
     }
     if (kind === 'blank') return act({ action: 'addTile', col: cell.col, row: cell.row });
     if (kind === 'fog') return act({ action: 'addFog', team: viewing(), col: cell.col, row: cell.row });
-    const team = kind.slice(5);
+    let team = kind.slice(5);
+    if (kind === 'newhome') { // a new team tile: the team you are viewing as if it isn't on the board, otherwise the first team that is missing
+      const missing = TEAM_IDS.filter((t) => !homePosition(Number(t) - 1, map.homes));
+      if (!missing.length) return tell('All four team tiles are already on the board. Right click one to change its colour, or delete one first.');
+      team = missing.includes(viewing()) ? viewing() : missing[0];
+    }
     const current = homePosition(Number(team) - 1, map.homes);
     if (current && current.col === cell.col && current.row === cell.row) return; // dropped back where it was
     return act({ action: 'setHome', team, col: cell.col, row: cell.row });
@@ -265,7 +271,17 @@
     if (line) act({ action: 'delLine', id: line.getAttribute('data-id') });
   });
 
-  // ---------- right click: delete ----------
+  // Change a team tile into another team's (if that team's tile is already out, the two swap places)
+  function changeColour(from, to) {
+    const homes = {};
+    TEAM_IDS.forEach((t, i) => { homes[t] = homePosition(i, map.homes); });
+    const mine = homes[from];
+    homes[from] = homes[to];
+    homes[to] = mine;
+    act({ action: 'setHomes', homes });
+  }
+
+  // ---------- right click: delete, and change a team tile's colour ----------
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.hidden = true;
@@ -276,11 +292,12 @@
     const el = e.target.closest && e.target.closest('[data-kind], .team-home');
     if (!el) return;
     e.preventDefault();
-    let title; let remove;
+    let title; let remove; const extra = [];
     if (el.classList.contains('team-home')) {
       const team = el.getAttribute('data-team');
       title = 'Team ' + team + ' tile';
       remove = () => act({ action: 'delHome', team });
+      TEAM_IDS.filter((t) => t !== team).forEach((to) => extra.push(['Change to Team ' + to + ' colour', () => changeColour(team, to), colourOf(to)]));
     } else {
       const kind = el.getAttribute('data-kind');
       const id = el.getAttribute('data-id');
@@ -292,10 +309,11 @@
     head.className = 'menu-title';
     head.textContent = title;
     menu.appendChild(head);
-    [['Delete', remove], ['Cancel', () => {}]].forEach(([label, action]) => {
+    [...extra, ['Delete', remove], ['Cancel', () => {}]].forEach(([label, action, colour]) => {
       const row = document.createElement('button');
       row.className = 'menu-row';
       row.textContent = label;
+      if (colour) row.style.borderLeft = '6px solid ' + colour;
       row.addEventListener('click', () => { closeMenu(); action(); });
       menu.appendChild(row);
     });
@@ -358,7 +376,7 @@
   panel.appendChild(title);
   const blankItem = draggable('Blank tile', hex('#3b3b3b', '#8f8f8f'), 'blank');
   const fogItem = draggable('Fog of war', cloudIcon('#fff'), 'fog');
-  TEAM_IDS.forEach((team) => draggable('Team ' + team + ' tile', hex(TEAMS[Number(team) - 1].roof[1], TEAMS[Number(team) - 1].roof[2]), 'home:' + team));
+  draggable('Team tile', hex('#8f8f8f', '#5b5b5b'), 'newhome');
   const drawItem = toggle('Draw line', pencilIcon('#8f8f8f'), 'draw');
   toggle('Eraser', eraserIcon, 'erase');
   const hint = document.createElement('p');

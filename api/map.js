@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, setHome {team,col,row}, delHome {team},
-//          addFog {col,row,team}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
+//          setHomes {homes}, addFog {col,row,team}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
 const crypto = require('crypto');
@@ -75,6 +75,18 @@ module.exports = async function handler(req, res) {
         if (!TEAMS.includes(team)) return bad('Bad team.');
         map.homes[team] = null;
         break;
+      case 'setHomes': { // all four team tiles at once (used when changing a tile's colour, which can swap two of them)
+        const given = body.homes || {};
+        const next = {};
+        for (const t of TEAMS) {
+          const p = given[t];
+          if (p === null) next[t] = null;
+          else if (p && whole(Number(p.col), -20, 60) && whole(Number(p.row), -20, 60)) next[t] = { col: Number(p.col), row: Number(p.row) };
+          else return bad('Bad team tiles.');
+        }
+        map.homes = next;
+        break;
+      }
       case 'addFog':
         if (!TEAMS.includes(team) || !placed()) return bad('Bad team or position.');
         if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(4), ...at }); // the look of the cloud is picked at random
