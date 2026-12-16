@@ -219,7 +219,7 @@ const minY = Math.min(...ys) - hexHeight / 2 - 60;
 const maxY = Math.max(...ys) + hexHeight / 2 + 60;
 svg.setAttribute('viewBox', [minX, minY, maxX - minX, maxY - minY].join(' '));
 
-// ---- Scroll wheel over the board zooms the island in and out (towards the mouse) ----
+// ---- Ctrl + scroll wheel over the board zooms the island in and out (towards the mouse) ----
 const MIN_ZOOM = 0.5; // can't shrink the island past half its size, so it can never disappear
 const MAX_ZOOM = 3;
 const full = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
@@ -252,7 +252,8 @@ window.addEventListener('mouseup', (e) => { if (e.button === 1 && panning) { pan
 svg.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 
 svg.addEventListener('wheel', (e) => {
-  e.preventDefault(); // zoom the board instead of scrolling the page
+  if (!e.ctrlKey) return; // a plain scroll wheel scrolls the page; hold Ctrl (or pinch on a trackpad) to zoom the board
+  e.preventDefault();
   const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.0725 : e.ctrlKey ? 0.0145 : 0.002175))));
   if (next === zoom) return;
   const box = svg.getBoundingClientRect();
