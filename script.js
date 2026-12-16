@@ -88,8 +88,8 @@ const bossTiles = {}; // boss id -> where its tile is drawn, used to shade compl
 
 tiles.forEach(({ col, row }) => {
   const { x, y } = centre(col, row);
-  svg.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-  svg.appendChild(make('polygon', { class: 'hex', points: corners(x, y, SIZE - GAP) }));
+  svg.appendChild(make('polygon', { class: 'hex-shadow', 'data-base': col + ',' + row, points: corners(x, y + 3, SIZE - GAP) }));
+  svg.appendChild(make('polygon', { class: 'hex', 'data-base': col + ',' + row, points: corners(x, y, SIZE - GAP) }));
 });
 
 const bossLayer = make('g');

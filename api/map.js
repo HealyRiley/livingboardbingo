@@ -2,7 +2,7 @@
 // fog of war (different for each team) and drawn lines.
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
-// Actions: addTile {col,row}, delTile {id}, setHome {team,col,row}, delHome {team},
+// Actions: addTile {col,row}, delTile {id}, delBase {col,row}, setHome {team,col,row}, delHome {team},
 //          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text},
 //          setHomes {homes}, addFog {col,row,team}, addFogMany {team,cells:[{col,row}],remove:[fogId]}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
@@ -23,7 +23,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [] };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [] };
 }
 
 // What this visitor is allowed to see
@@ -37,7 +37,7 @@ async function viewFor(map, req, isOrganiser) {
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
     lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed };
 }
 
 module.exports = async function handler(req, res) {
@@ -61,7 +61,13 @@ module.exports = async function handler(req, res) {
     switch (body.action) {
       case 'addTile':
         if (!placed()) return bad('Bad position.');
+        map.removed = map.removed.filter((t) => t.col !== at.col || t.row !== at.row); // putting a tile back where a board tile was deleted
         if (!map.tiles.some((t) => t.col === at.col && t.row === at.row)) map.tiles.push({ id: newId(), ...at });
+        break;
+      case 'delBase': // delete one of the plain hexagons the board starts with
+        if (!placed()) return bad('Bad position.');
+        if (!map.removed.some((t) => t.col === at.col && t.row === at.row)) map.removed.push(at);
+        map.fog = map.fog.filter((f) => f.col !== at.col || f.row !== at.row);
         break;
       case 'delTile': {
         const gone = map.tiles.find((t) => t.id === body.id);

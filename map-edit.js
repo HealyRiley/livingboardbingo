@@ -10,7 +10,7 @@
   const LINE_WIDTH = 11;
 
   let me = {};
-  let map = { tiles: [], homes: {}, bosses: {}, hidden: [], fog: [], lines: [] };
+  let map = { tiles: [], homes: {}, bosses: {}, hidden: [], fog: [], lines: [], removed: [] };
   let tool = null; // 'draw', 'erase' or null
   window.mapToolActive = () => Boolean(me.isOrganiser && tool); // boss tiles don't open while an organiser has a map tool selected
   let dragKind = null; // what is being dragged out of the side panel: 'blank', 'fog' or 'home:<team>'
@@ -50,7 +50,8 @@
     });
     return best;
   };
-  const baseTile = (col, row) => tiles.some((t) => t.col === col && t.row === row);
+  const removedTile = (col, row) => (map.removed || []).some((t) => t.col === col && t.row === row);
+  const baseTile = (col, row) => tiles.some((t) => t.col === col && t.row === row) && !removedTile(col, row);
   const blankTile = (col, row) => map.tiles.some((t) => t.col === col && t.row === row);
   const homeAt = (col, row) => TEAM_IDS.find((team, i) => {
     const p = homePosition(i, map.homes);
@@ -108,6 +109,7 @@
     renderBossTiles(map.bosses);
     homeLayer.querySelectorAll('.team-home').forEach((h) => { if (organiser) h.style.cursor = tool ? '' : 'grab'; });
 
+    svg.querySelectorAll('[data-base]').forEach((p) => { p.style.display = removedTile(...p.getAttribute('data-base').split(',').map(Number)) ? 'none' : ''; }); // plain board tiles an organiser has deleted
     tileLayer.textContent = '';
     map.tiles.forEach((t) => {
       const { x, y, points } = hexAt(t.col, t.row);
@@ -130,7 +132,7 @@
     defs.querySelectorAll('clipPath[id^="fogclip-"]').forEach((c) => c.remove());
     const shown = (organiser ? (viewing() ? map.fog.filter((f) => f.team === viewing()) : []) : map.fog).slice(); // organisers only see fog inside a team viewer
     if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, every tile is under fog; team tiles get no cloud of their own, only the edges that neighbouring clouds overlap
-      const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
+      const cells = tiles.filter((t) => !removedTile(t.col, t.row)).map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
       shown.length = 0;
       cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: 0, col, row }));
     }
@@ -413,14 +415,26 @@
   svg.addEventListener('contextmenu', (e) => {
     if (!me.isOrganiser) return; // everyone else gets the browser's normal menu
     let el = e.target.closest && e.target.closest('[data-kind], .team-home');
-    if (!el) return;
-    if (el.getAttribute('data-kind') === 'fog') { // a line under the fog wins over the fog, so it can still be deleted
+    let spot = null; // a plain board hexagon (not one of the added ones)
+    if (!el) {
+      const base = e.target.closest && e.target.closest('[data-base]');
+      if (!base) return;
+      const [col, row] = base.getAttribute('data-base').split(',').map(Number);
+      if (!emptyTile(col, row)) return; // boss tiles and team tiles have their own menus
+      spot = { col, row };
+    }
+    if (el && el.getAttribute('data-kind') === 'fog') { // a line under the fog wins over the fog, so it can still be deleted
       const line = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest && n.closest('[data-kind="line"]')).find(Boolean);
       if (line) el = line;
     }
     e.preventDefault();
     let title; let remove; const extra = [];
-    if (el.classList.contains('team-home')) {
+    const addFogItem = (col, row) => ['Add fog of war', () => (viewing() ? act({ action: 'addFog', col, row, team: viewing() }) : tell('Pick a team viewer first: fog is placed for one team at a time.')), viewing() ? colourOf(viewing()) : null];
+    if (spot) {
+      title = 'Tile';
+      remove = () => act({ action: 'delBase', col: spot.col, row: spot.row });
+      extra.push(addFogItem(spot.col, spot.row));
+    } else if (el.classList.contains('team-home')) {
       const team = el.getAttribute('data-team');
       title = 'Team ' + team + ' tile';
       remove = () => act({ action: 'delHome', team });
@@ -432,8 +446,7 @@
       remove = () => act({ action: { tile: 'delTile', fog: 'delFog', line: 'delLine' }[kind], id });
       if (kind === 'tile') { // a blank tile can be fogged straight from its menu, without picking the fog tool
         const tile = map.tiles.find((t) => t.id === id);
-        const team = viewing();
-        if (tile) extra.push(['Add fog of war', () => (team ? act({ action: 'addFog', col: tile.col, row: tile.row, team }) : tell('Pick a team viewer first: fog is placed for one team at a time.')), team ? colourOf(team) : null]);
+        if (tile) extra.push(addFogItem(tile.col, tile.row));
       }
     }
     menu.textContent = '';
