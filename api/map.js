@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
       }
       case 'addFog':
         if (!TEAMS.includes(team) || !placed()) return bad('Bad team or position.');
-        if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(4), ...at }); // the look of the cloud is picked at random
+        if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(9), ...at }); // the look of the cloud is picked at random
         break;
       case 'addFogMany': { // paint fog over several tiles at once; fog that is already there (ids in `remove`) is taken away
         if (!TEAMS.includes(team) || !Array.isArray(body.cells)) return bad('Bad team or tiles.');
@@ -125,7 +125,7 @@ module.exports = async function handler(req, res) {
           const col = Number(c && c.col);
           const row = Number(c && c.row);
           if (!whole(col, -20, 60) || !whole(row, -20, 60)) return;
-          if (!map.fog.some((f) => f.team === team && f.col === col && f.row === row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(4), col, row });
+          if (!map.fog.some((f) => f.team === team && f.col === col && f.row === row)) map.fog.push({ id: newId(), team, style: crypto.randomInt(9), col, row });
         });
         break;
       }

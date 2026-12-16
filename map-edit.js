@@ -65,37 +65,56 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  const CLOUDS = [
-    { puffs: [[0, 0, 31], [-30, 4, 24], [30, 4, 24], [-16, -20, 22], [17, -22, 22], [-23, 20, 20], [23, 20, 20], [0, 25, 22]],
-      lines: ['M-18 -14 q-9 7 -5 18', 'M16 -18 q9 5 8 16', 'M-30 14 q3 9 13 9', 'M26 18 q-3 9 -13 9', 'M-2 6 q4 8 12 7'] },
-    { puffs: [[0, 2, 30], [-31, 8, 22], [31, 6, 24], [-12, -22, 24], [22, -18, 20], [-24, 22, 19], [20, 23, 21], [2, 26, 20]],
-      lines: ['M-14 -16 q-9 8 -4 17', 'M20 -12 q8 7 5 16', 'M-28 18 q4 8 13 8', 'M14 26 q8 -1 12 -8', 'M-6 10 q5 6 11 4'] },
-    { puffs: [[0, -2, 29], [-28, 2, 25], [30, 10, 22], [-18, -19, 21], [12, -23, 23], [-20, 21, 22], [26, 24, 18], [4, 25, 21]],
-      lines: ['M-24 -10 q-6 9 0 18', 'M10 -20 q9 3 10 13', 'M-16 14 q4 9 14 9', 'M24 20 q-2 8 -12 8', 'M4 4 q6 6 5 13'] },
-    { puffs: [[2, 0, 30], [-31, 2, 23], [28, 2, 25], [-10, -21, 22], [22, -21, 20], [-26, 18, 21], [18, 25, 22], [-2, 24, 19]],
-      lines: ['M-18 -14 q-9 6 -6 17', 'M14 -18 q9 4 9 14', 'M-28 12 q2 9 12 10', 'M28 14 q-4 9 -13 10', 'M-4 8 q5 7 13 5'] },
+  const CLOUDS = [ // nine looks, loosely after the classic cartoon cloud sheet: [x, y, radius] for each puff
+    { puffs: [[-34, 6, 18], [-14, -6, 22], [10, -10, 24], [32, 2, 20], [-22, 14, 17], [4, 16, 20], [26, 14, 16]] },
+    { puffs: [[-26, -10, 26], [0, -4, 22], [24, 4, 20], [-30, 12, 17], [-6, 16, 19], [18, 16, 17], [38, 10, 12]] },
+    { puffs: [[14, -14, 28], [-16, 0, 22], [-36, 10, 14], [36, 6, 20], [-4, 14, 20], [22, 18, 16]] },
+    { puffs: [[-36, 8, 16], [-18, -2, 20], [4, -6, 22], [28, 0, 20], [44, 10, 13], [-8, 14, 18], [18, 14, 17]] },
+    { puffs: [[-20, -12, 26], [8, -2, 22], [32, 8, 18], [-34, 10, 16], [-10, 16, 18], [14, 18, 16]] },
+    { puffs: [[-22, -4, 22], [14, -12, 26], [40, 6, 16], [-40, 10, 14], [-6, 14, 20], [22, 16, 17]] },
+    { puffs: [[-8, -12, 24], [16, 0, 20], [-26, 6, 18], [-6, 12, 20], [30, 12, 14], [10, 18, 16]] },
+    { puffs: [[0, -12, 26], [-26, -2, 20], [26, 0, 20], [-42, 10, 13], [42, 10, 13], [-14, 14, 18], [14, 14, 18]] },
+    { puffs: [[18, -10, 26], [-8, 0, 22], [-32, 8, 18], [40, 10, 14], [4, 16, 18], [-16, 18, 14]] },
   ];
+  // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
+  const PX = 4, CLOUD_CELLS = {};
+  function cloudPixels(style, full) {
+    const look = style % CLOUDS.length, key = look + (full ? 'full' : '');
+    if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
+    const { puffs } = CLOUDS[look];
+    const hexR = full ? SIZE + 3 : SIZE - 12; // the cloud base always covers its whole hexagon, so nothing shows through between neighbouring clouds
+    const inHex = (cx, cy, R) => Math.abs(cy) <= R * 0.866 && Math.abs(cx) * 0.866 + Math.abs(cy) * 0.5 <= R * 0.866;
+    const inside = (cx, cy, grow, dx, dy, shrink) => (shrink === 0 && dx === 0 && inHex(cx, cy, hexR + grow)) || puffs.some(([px, py, r]) => {
+      const rr = Math.max(r * 0.5, r - shrink) + grow;
+      return Math.hypot(cx - (px + dx), cy - (py + dy)) <= rr;
+    });
+    const layers = { edge: '', shade: '', mid: '', light: '' };
+    for (let gy = -15; gy < 15; gy++) {
+      const runs = { edge: null, shade: null, mid: null, light: null };
+      const flush = (name, row) => { const r = runs[name]; if (r) layers[name] += 'M' + r.x + ' ' + row + 'h' + r.w + 'v' + PX + 'h-' + r.w + 'z'; runs[name] = null; };
+      for (let gx = -17; gx <= 17; gx++) {
+        const cx = gx * PX + PX / 2, cy = gy * PX + PX / 2;
+        let name = null;
+        if (inside(cx, cy, 0, 0, 0, 0)) {
+          name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
+          if (full && name === 'shade' && !puffs.some(([qx, qy, r]) => Math.hypot(cx - qx, cy - qy) <= r)) name = 'mid'; // a solid cover: the ground between puffs is pale cloud too
+        }
+        else if (!full && inside(cx, cy, PX * 0.95, 0, 0, 0)) name = 'edge'; // (a solid cover has no outline, so neighbours blend into one sea of cloud)
+        for (const n of ['edge', 'shade', 'mid', 'light']) {
+          if (n === name) { if (runs[n]) runs[n].w += PX; else runs[n] = { x: gx * PX, w: PX }; } else flush(n, gy * PX);
+        }
+      }
+      for (const n of ['edge', 'shade', 'mid', 'light']) flush(n, gy * PX);
+    }
+    return (CLOUD_CELLS[key] = layers);
+  }
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
-    const { puffs } = CLOUDS[(f.style || 0) % CLOUDS.length];
-    const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
+    const px = cloudPixels(f.style || 0, Boolean(f.cover));
+    const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
     const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
-    const SHADE = '#e3d8bd', LIGHT = '#f9f2e0';
-    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 3.5, fill: edge })));
-    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: SHADE })));
-    // lighter tops: each puff drawn again, nudged up and left and a little smaller, so a scalloped shaded edge is left along the bottom right
-    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx - 3, cy: dy - 5, r: r - 8, fill: LIGHT })));
-    // curved ripple lines just inside the outline of each puff, for texture
-    puffs.forEach(([dx, dy, r], i) => {
-      const len = Math.hypot(dx, dy);
-      if (len < 15) return;
-      const base = Math.atan2(dy, dx), rr = r - 5;
-      [[-0.55, 0.45], [0.7, 1.15]].forEach(([a0, a1]) => {
-        const p = (t) => (dx + Math.cos(base + t) * rr).toFixed(1) + ' ' + (dy + Math.sin(base + t) * rr).toFixed(1);
-        body.appendChild(make('path', { d: 'M' + p(a0) + ' A' + rr + ' ' + rr + ' 0 0 1 ' + p(a1), fill: 'none', stroke: SHADE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
-      });
-    });
+    [['edge', edge], ['shade', '#ddd2b6'], ['mid', '#eee5cd'], ['light', '#fbf6e6']].forEach(([n, fill]) => body.appendChild(make('path', { d: px[n], fill })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
@@ -131,7 +150,7 @@
     if (!organiser && !TEAM_IDS.includes(String(me.team))) { // until someone has joined a team with its password, every tile is under fog; team tiles get no cloud of their own, only the edges that neighbouring clouds overlap
       const cells = tiles.map((t) => [t.col, t.row]).concat(map.tiles.map((t) => [t.col, t.row]));
       shown.length = 0;
-      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
+      cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: (i * 7 + col * 3 + row) % CLOUDS.length, col, row }));
     }
     shown.forEach((f) => {
       const g = cloud(f, organiser);
