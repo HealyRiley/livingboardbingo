@@ -77,29 +77,25 @@
     { puffs: [[18, -10, 26], [-8, 0, 22], [-32, 8, 18], [40, 10, 14], [4, 16, 18], [-16, 18, 14]] },
   ];
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX = 4, CLOUD_CELLS = {};
-  function cloudPixels(style, full) {
-    const look = style % CLOUDS.length, key = look + (full ? 'full' : '');
+  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.5, STRETCH_Y = 1.3; // the clouds are drawn larger and stretched wide so neighbouring ones overlap and cover the hexagons
+  function cloudPixels(style) {
+    const key = style % CLOUDS.length;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
-    const { puffs } = CLOUDS[look];
-    const hexR = full ? SIZE + 3 : SIZE - 12; // the cloud base always covers its whole hexagon, so nothing shows through between neighbouring clouds
-    const inHex = (cx, cy, R) => Math.abs(cy) <= R * 0.866 && Math.abs(cx) * 0.866 + Math.abs(cy) * 0.5 <= R * 0.866;
-    const inside = (cx, cy, grow, dx, dy, shrink) => (shrink === 0 && dx === 0 && inHex(cx, cy, hexR + grow)) || puffs.some(([px, py, r]) => {
-      const rr = Math.max(r * 0.5, r - shrink) + grow;
-      return Math.hypot(cx - (px + dx), cy - (py + dy)) <= rr;
+    const { puffs } = CLOUDS[key];
+    const inside = (cx, cy, grow, dx, dy, shrink) => puffs.some(([px, py, r]) => {
+      const rr = Math.max(r * 0.5, r - shrink);
+      const ex = (cx - (px + dx) * STRETCH_X) / (rr * STRETCH_X + grow), ey = (cy - (py + dy) * STRETCH_Y) / (rr * STRETCH_Y + grow);
+      return ex * ex + ey * ey <= 1;
     });
     const layers = { edge: '', shade: '', mid: '', light: '' };
-    for (let gy = -15; gy < 15; gy++) {
+    for (let gy = -19; gy < 19; gy++) {
       const runs = { edge: null, shade: null, mid: null, light: null };
       const flush = (name, row) => { const r = runs[name]; if (r) layers[name] += 'M' + r.x + ' ' + row + 'h' + r.w + 'v' + PX + 'h-' + r.w + 'z'; runs[name] = null; };
-      for (let gx = -17; gx <= 17; gx++) {
+      for (let gx = -23; gx <= 23; gx++) {
         const cx = gx * PX + PX / 2, cy = gy * PX + PX / 2;
         let name = null;
-        if (inside(cx, cy, 0, 0, 0, 0)) {
-          name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
-          if (full && name === 'shade' && !puffs.some(([qx, qy, r]) => Math.hypot(cx - qx, cy - qy) <= r)) name = 'mid'; // a solid cover: the ground between puffs is pale cloud too
-        }
-        else if (!full && inside(cx, cy, PX * 0.95, 0, 0, 0)) name = 'edge'; // (a solid cover has no outline, so neighbours blend into one sea of cloud)
+        if (inside(cx, cy, 0, 0, 0, 0)) name = inside(cx, cy, 0, -4, -7, 8) ? (inside(cx, cy, 0, -5, -10, 13) ? 'light' : 'mid') : 'shade';
+        else if (inside(cx, cy, PX * 0.95, 0, 0, 0)) name = 'edge';
         for (const n of ['edge', 'shade', 'mid', 'light']) {
           if (n === name) { if (runs[n]) runs[n].w += PX; else runs[n] = { x: gx * PX, w: PX }; } else flush(n, gy * PX);
         }
@@ -110,7 +106,7 @@
   }
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
-    const px = cloudPixels(f.style || 0, Boolean(f.cover));
+    const px = cloudPixels(f.style || 0);
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id, 'shape-rendering': 'crispEdges' });
     const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
