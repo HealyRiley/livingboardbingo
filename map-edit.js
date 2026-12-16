@@ -151,6 +151,22 @@
       const { x, y } = hexAt(f.col, f.row);
       fogLayer.appendChild(make('polygon', { points: corners(x, y, SIZE + 1), fill: '#ddd2b6', 'pointer-events': 'none' }));
     });
+    // where fogged tiles touch, fill the join with the cloud base colour (a diamond across each shared edge, a triangle at each shared corner), so no gaps can show between the clouds from any team's view
+    const part = shown.filter((f) => !f.cover).map((f) => ({ f, c: hexAt(f.col, f.row) }));
+    const touching = (a, b) => Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) < SIZE * 1.8;
+    const baseFill = { fill: '#ddd2b6', stroke: '#ddd2b6', 'stroke-width': 3, 'stroke-linejoin': 'round', 'pointer-events': 'none' };
+    const pointsOf = (pts) => pts.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+    part.forEach((a, i) => {
+      const near = [];
+      for (let j = i + 1; j < part.length; j++) if (touching(a, part[j])) near.push(j);
+      near.forEach((j) => {
+        const b = part[j];
+        const mx = (a.c.x + b.c.x) / 2, my = (a.c.y + b.c.y) / 2, dx = b.c.x - a.c.x, dy = b.c.y - a.c.y, len = Math.hypot(dx, dy);
+        const px = -dy / len * (SIZE / 2), py = dx / len * (SIZE / 2);
+        fogLayer.appendChild(make('polygon', { points: pointsOf([a.c, { x: mx + px, y: my + py }, b.c, { x: mx - px, y: my - py }]), ...baseFill }));
+        near.forEach((k) => { if (k > j && touching(b, part[k])) fogLayer.appendChild(make('polygon', { points: pointsOf([a.c, b.c, part[k].c]), ...baseFill })); });
+      });
+    });
     shown.forEach((f) => {
       const g = cloud(f, organiser);
       fogLayer.appendChild(g);
