@@ -149,7 +149,7 @@ let zoom = 1;
 let view = { ...full };
 svg.addEventListener('wheel', (e) => {
   e.preventDefault(); // zoom the board instead of scrolling the page
-  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015))));
+  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0015))));
   if (next === zoom) return;
   const box = svg.getBoundingClientRect();
   // where the mouse is, as a fraction of the picture (the picture is fitted and centred inside the svg element)
