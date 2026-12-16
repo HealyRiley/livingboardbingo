@@ -75,6 +75,25 @@
     { puffs: [[2, 0, 30], [-31, 2, 23], [28, 2, 25], [-10, -21, 22], [22, -21, 20], [-26, 18, 21], [18, 25, 22], [-2, 24, 19]],
       lines: ['M-18 -14 q-9 6 -6 17', 'M14 -18 q9 4 9 14', 'M-28 12 q2 9 12 10', 'M28 14 q-4 9 -13 10', 'M-4 8 q5 7 13 5'] },
   ];
+  // A little spiral (cx, cy: its middle, r: its size, dir: 1 or -1 for which way it winds, rot: where it starts, in turns of a circle)
+  function swirl(cx, cy, r, dir, rot) {
+    const turns = 1.6;
+    let d = '';
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28;
+      const angle = (rot + dir * t * turns) * Math.PI * 2;
+      const radius = r * (0.18 + 0.82 * (1 - t));
+      d += (i ? ' L' : 'M') + (cx + Math.cos(angle) * radius).toFixed(1) + ' ' + (cy + Math.sin(angle) * radius).toFixed(1);
+    }
+    return d;
+  }
+  // where the swirls go on each of the four looks: [x, y, size, direction, start]
+  const SWIRLS = [
+    [[-14, -4, 13, 1, 0.1], [17, 6, 11, -1, 0.5], [0, 20, 8, 1, 0.8]],
+    [[12, -6, 13, -1, 0.3], [-17, 8, 11, 1, 0.7], [4, 20, 8, -1, 0.2]],
+    [[-6, 6, 14, 1, 0.6], [20, -4, 9, -1, 0.1], [-22, -8, 8, -1, 0.4]],
+    [[14, 4, 13, -1, 0.9], [-16, -6, 11, 1, 0.2], [-6, 21, 8, 1, 0.5]],
+  ];
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
     const { puffs, lines } = CLOUDS[(f.style || 0) % CLOUDS.length];
@@ -85,6 +104,7 @@
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: '#fff4d6' })));
     body.appendChild(make('path', { d: 'M-38 22 Q0 52 38 22', fill: 'none', stroke: '#f3e4bd', 'stroke-width': 7, 'stroke-linecap': 'round' })); // shading along the bottom
     lines.forEach((d) => body.appendChild(make('path', { d, fill: 'none', stroke: '#dcc89a', 'stroke-width': 2.6, 'stroke-linecap': 'round' })));
+    SWIRLS[(f.style || 0) % SWIRLS.length].forEach(([sx, sy, sr, dir, rot]) => body.appendChild(make('path', { d: swirl(sx, sy, sr, dir, rot), fill: 'none', stroke: '#d3bd8a', 'stroke-width': 2.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
