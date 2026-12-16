@@ -100,12 +100,12 @@
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
     const tint = organiser ? tinted(colourOf(f.team)) : FOG_GREY; // in a team viewer the mist is faintly the team's colour, so you can tell which view you are in
     g.appendChild(make('polygon', { points: corners(x, y, SIZE + 0.5), fill: tint, stroke: tint, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
-    if (organiser) g.setAttribute('opacity', '0.7'); // organisers can still see what is under it
     return g;
   }
 
   function render() {
     const organiser = Boolean(me.isOrganiser);
+    fogLayer.setAttribute('opacity', organiser ? '0.7' : '1'); // organisers can still see what is under it (one opacity for the whole layer, not one per tile)
     renderHomes(map.homes);
     renderBossTiles(map.bosses);
     homeLayer.querySelectorAll('.team-home').forEach((h) => { if (organiser) h.style.cursor = tool ? '' : 'grab'; });
