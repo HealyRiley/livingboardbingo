@@ -140,6 +140,9 @@
           empty.textContent = 'Nobody yet';
           list.appendChild(empty);
         }
+        // up to 10 people: one column at full size; more than that: two neat columns with a smaller name font (rows keep being added past 20)
+        const count = list.querySelectorAll('li:not(.empty)').length;
+        list.classList.toggle('two-col', count > 10);
       });
     } catch (e) { /* try again next time */ }
   }

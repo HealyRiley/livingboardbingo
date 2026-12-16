@@ -104,6 +104,10 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   .team-column li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 20px; overflow-wrap: anywhere; }
   .team-column li img { width: 28px; height: 28px; border-radius: 50%; flex: none; }
   .team-column li img.mod-icon { width: auto; height: 26px; border-radius: 0; margin: -3px 0; }
+  .team-column ul.two-col { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .team-column ul.two-col li { font-size: 15px; gap: 6px; padding: 2px; min-width: 0; }
+  .team-column ul.two-col li img { width: 20px; height: 20px; }
+  .team-column ul.two-col li img.mod-icon { width: auto; height: 20px; margin: -2px 0; }
   .team-column li.empty { color: #8f8f8f; justify-content: center; }
   .team-column li.movable { cursor: grab; border-radius: 4px; }
   .team-column li.movable:hover { background: #3b3b3b; }
@@ -151,7 +155,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 <script src="boss-data.js?v=7"></script>
 <script src="script.js?v=19"></script>
 <script src="map-edit.js?v=67"></script>
-<script src="roster.js?v=7"></script>
+<script src="roster.js?v=8"></script>
 <script src="feed.js?v=9"></script>
 <script src="main-feed.js?v=9"></script>
 </body>
