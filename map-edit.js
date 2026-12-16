@@ -252,9 +252,35 @@
   previewLine.setAttribute('visibility', 'hidden');
   overlay.appendChild(previewLine);
 
+  // Fog of war can be painted: hold the mouse down and drag over tiles; everything touched is saved in one go when you let go
+  let painting = null;
+  function paintAt(p) {
+    const cell = snap(p);
+    if (!cell) return;
+    const key = cell.col + ',' + cell.row;
+    if (painting.cells.has(key) || !allowed('fog', cell)) return;
+    const mark = make('polygon', { points: hexAt(cell.col, cell.row).points, fill: 'rgba(255, 244, 214, .6)', stroke: '#dccb9f', 'stroke-width': 3 });
+    overlay.appendChild(mark);
+    painting.cells.set(key, { col: cell.col, row: cell.row, mark });
+  }
+  function paintTo(p) {
+    const from = painting.last;
+    const steps = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / 12)); // don't skip tiles when the mouse moves fast
+    for (let i = 1; i <= steps; i++) paintAt({ x: from.x + ((p.x - from.x) * i) / steps, y: from.y + ((p.y - from.y) * i) / steps });
+    painting.last = p;
+  }
+  let justPainted = false;
+
   svg.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || !me.isOrganiser) return;
     const p = toSvg(e);
+    if (tool === 'place:fog') {
+      e.preventDefault();
+      if (!viewing()) return tell('Pick a team viewer first: fog is placed for one team at a time.');
+      painting = { cells: new Map(), last: p, team: viewing() };
+      paintAt(p);
+      return;
+    }
     if (tool === 'draw') {
       e.preventDefault();
       if (!viewing()) return tell('Pick a team viewer first: lines are drawn in that team\'s colour.');
@@ -272,7 +298,8 @@
     }
   });
   window.addEventListener('mousemove', (e) => {
-    if (drawing) {
+    if (painting) paintTo(toSvg(e));
+    else if (drawing) {
       const p = toSvg(e);
       previewLine.setAttribute('x2', p.x);
       previewLine.setAttribute('y2', p.y);
@@ -283,7 +310,15 @@
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button !== 0) return;
-    if (drawing) {
+    if (painting) {
+      const { cells, team } = painting;
+      painting = null;
+      justPainted = true;
+      setTimeout(() => { justPainted = false; }, 0);
+      const list = [...cells.values()];
+      list.forEach((c) => c.mark.remove());
+      if (list.length) act({ action: 'addFogMany', team, cells: list.map(({ col, row }) => ({ col, row })) });
+    } else if (drawing) {
       const { from, team } = drawing;
       const to = toSvg(e);
       drawing = null;
@@ -307,6 +342,7 @@
   svg.addEventListener('mouseleave', () => { if (placing()) showGhost(null); });
   svg.addEventListener('click', (e) => {
     const kind = placing();
+    if (kind === 'fog') { if (!justPainted && !viewing()) tell('Pick a team viewer first: fog is placed for one team at a time.'); return; } // fog is placed by pressing and dragging (above)
     if (kind && me.isOrganiser) { place(kind, snap(toSvg(e))); return; }
   });
 
