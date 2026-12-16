@@ -430,6 +430,11 @@
       const id = el.getAttribute('data-id');
       title = { tile: 'Blank tile', fog: 'Fog of war', line: 'Line' }[kind];
       remove = () => act({ action: { tile: 'delTile', fog: 'delFog', line: 'delLine' }[kind], id });
+      if (kind === 'tile') { // a blank tile can be fogged straight from its menu, without picking the fog tool
+        const tile = map.tiles.find((t) => t.id === id);
+        const team = viewing();
+        if (tile) extra.push(['Add fog of war', () => (team ? act({ action: 'addFog', col: tile.col, row: tile.row, team }) : tell('Pick a team viewer first: fog is placed for one team at a time.')), team ? colourOf(team) : null]);
+      }
     }
     menu.textContent = '';
     const head = document.createElement('div');
