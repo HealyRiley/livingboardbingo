@@ -87,24 +87,35 @@
     }
     return d;
   }
-  // where the swirls go on each of the four looks: [x, y, size, direction, start]
-  const SWIRLS = [
-    [[-14, -4, 13, 1, 0.1], [17, 6, 11, -1, 0.5], [0, 20, 8, 1, 0.8]],
-    [[12, -6, 13, -1, 0.3], [-17, 8, 11, 1, 0.7], [4, 20, 8, -1, 0.2]],
-    [[-6, 6, 14, 1, 0.6], [20, -4, 9, -1, 0.1], [-22, -8, 8, -1, 0.4]],
-    [[14, 4, 13, -1, 0.9], [-16, -6, 11, 1, 0.2], [-6, 21, 8, 1, 0.5]],
-  ];
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
     const { puffs, lines } = CLOUDS[(f.style || 0) % CLOUDS.length];
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
     const edge = organiser ? colourOf(f.team) : '#dccb9f'; // organisers get a team-coloured outline
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
+    // curly tails poking out of the outline (behind the cloud), on the puffs that face outward
+    puffs.forEach(([dx, dy, r], i) => {
+      const len = Math.hypot(dx, dy);
+      if (i === 0 || len < 15) return;
+      const ang = Math.atan2(dy, dx) + (i % 2 ? 0.35 : -0.35);
+      const dir = i % 2 ? 1 : -1;
+      const cx = dx + Math.cos(ang) * (r + 6), cy = dy + Math.sin(ang) * (r + 6);
+      body.appendChild(make('path', { d: swirl(cx, cy, 8, dir, ang / (Math.PI * 2) + 0.5), fill: 'none', stroke: edge, 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    });
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 4, fill: edge })));
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: '#fff4d6' })));
+    // curved ripple lines just inside the outline of each puff, for texture
+    puffs.forEach(([dx, dy, r], i) => {
+      const len = Math.hypot(dx, dy);
+      if (len < 15) return;
+      const base = Math.atan2(dy, dx), rr = r - 5;
+      [[-0.55, 0.45], [0.7, 1.15]].forEach(([a0, a1]) => {
+        const p = (t) => (dx + Math.cos(base + t) * rr).toFixed(1) + ' ' + (dy + Math.sin(base + t) * rr).toFixed(1);
+        body.appendChild(make('path', { d: 'M' + p(a0) + ' A' + rr + ' ' + rr + ' 0 0 1 ' + p(a1), fill: 'none', stroke: '#e6d4a6', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      });
+    });
     body.appendChild(make('path', { d: 'M-38 22 Q0 52 38 22', fill: 'none', stroke: '#f3e4bd', 'stroke-width': 7, 'stroke-linecap': 'round' })); // shading along the bottom
     lines.forEach((d) => body.appendChild(make('path', { d, fill: 'none', stroke: '#dcc89a', 'stroke-width': 2.6, 'stroke-linecap': 'round' })));
-    SWIRLS[(f.style || 0) % SWIRLS.length].forEach(([sx, sy, sr, dir, rot]) => body.appendChild(make('path', { d: swirl(sx, sy, sr, dir, rot), fill: 'none', stroke: '#d3bd8a', 'stroke-width': 2.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
