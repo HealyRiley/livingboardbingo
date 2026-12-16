@@ -77,12 +77,15 @@
   ];
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
-    const { puffs, lines } = CLOUDS[(f.style || 0) % CLOUDS.length];
+    const { puffs } = CLOUDS[(f.style || 0) % CLOUDS.length];
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
-    const edge = organiser ? colourOf(f.team) : '#dccb9f'; // organisers get a team-coloured outline
+    const edge = organiser ? colourOf(f.team) : '#b8a77e'; // organisers get a team-coloured outline
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
-    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 4, fill: edge })));
-    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: '#fff4d6' })));
+    const SHADE = '#e3d8bd', LIGHT = '#f9f2e0';
+    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 3.5, fill: edge })));
+    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: SHADE })));
+    // lighter tops: each puff drawn again, nudged up and left and a little smaller, so a scalloped shaded edge is left along the bottom right
+    puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx - 3, cy: dy - 5, r: r - 8, fill: LIGHT })));
     // curved ripple lines just inside the outline of each puff, for texture
     puffs.forEach(([dx, dy, r], i) => {
       const len = Math.hypot(dx, dy);
@@ -90,11 +93,9 @@
       const base = Math.atan2(dy, dx), rr = r - 5;
       [[-0.55, 0.45], [0.7, 1.15]].forEach(([a0, a1]) => {
         const p = (t) => (dx + Math.cos(base + t) * rr).toFixed(1) + ' ' + (dy + Math.sin(base + t) * rr).toFixed(1);
-        body.appendChild(make('path', { d: 'M' + p(a0) + ' A' + rr + ' ' + rr + ' 0 0 1 ' + p(a1), fill: 'none', stroke: '#e6d4a6', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+        body.appendChild(make('path', { d: 'M' + p(a0) + ' A' + rr + ' ' + rr + ' 0 0 1 ' + p(a1), fill: 'none', stroke: SHADE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
       });
     });
-    body.appendChild(make('path', { d: 'M-38 22 Q0 52 38 22', fill: 'none', stroke: '#f3e4bd', 'stroke-width': 7, 'stroke-linecap': 'round' })); // shading along the bottom
-    lines.forEach((d) => body.appendChild(make('path', { d, fill: 'none', stroke: '#dcc89a', 'stroke-width': 2.6, 'stroke-linecap': 'round' })));
     g.appendChild(body);
     if (organiser) g.setAttribute('opacity', '0.65'); // organisers can still see what is under it
     return g;
