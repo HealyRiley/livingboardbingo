@@ -65,23 +65,28 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  const CLOUDS = [ // five different silhouettes, each about a hexagon wide and tall: [x, y, radius] for each puff
-    { puffs: [[-40, 8, 15], [-22, 0, 19], [0, -2, 22], [24, 2, 20], [44, 8, 14], [-8, 14, 16], [14, 14, 16]] }, // long and flat
-    { puffs: [[-24, -14, 26], [6, -2, 20], [32, 8, 17], [-40, 8, 14], [-12, 16, 18], [14, 18, 15]] }, // big hump on the left
-    { puffs: [[22, -14, 26], [-8, 0, 20], [-34, 10, 16], [44, 10, 12], [4, 16, 18], [-18, 20, 13]] }, // big hump on the right
-    { puffs: [[-26, -10, 21], [24, -12, 23], [0, 2, 18], [-44, 10, 12], [46, 10, 12], [-12, 16, 16], [14, 16, 16]] }, // twin humps
-    { puffs: [[0, -4, 28], [-30, 10, 17], [30, 10, 17], [-14, 20, 15], [14, 20, 15], [-10, -24, 14], [16, -18, 14]] }, // round and compact
+  // Round, puffy cloud looks. Each has a solid core wide enough to cover a whole hexagon (the centre-to-corner distance is SIZE), a ring of bumps round the rim, and a few bumps inside for shading.
+  const ring = (count, turn, puffR, dist, wobble) => Array.from({ length: count }, (_, i) => {
+    const angle = (turn + (360 / count) * i) * Math.PI / 180, r = puffR + (i % 2 ? wobble : 0), d = dist - (i % 2 ? wobble / 2 : 0);
+    return [Math.round(Math.cos(angle) * d), Math.round(Math.sin(angle) * d), r];
+  });
+  const CLOUDS = [
+    { puffs: [[0, 0, 49], ...ring(9, 10, 14, 43, 0), [-14, -8, 20], [14, -4, 18], [0, 14, 16]] },
+    { puffs: [[0, 0, 49], ...ring(7, 25, 18, 40, 2), [-16, -12, 19], [12, 8, 20]] },
+    { puffs: [[0, 0, 49], ...ring(8, 0, 13, 43, 5), [-8, -14, 22], [16, 10, 15], [-18, 12, 14]] },
+    { puffs: [[0, 0, 49], ...ring(10, 18, 12, 44, 2), [0, -6, 24], [-20, 10, 12], [20, 14, 12]] },
+    { puffs: [[0, 0, 49], ...ring(6, 40, 19, 38, 0), [-12, -10, 20], [16, -6, 16], [-4, 16, 18]] },
   ];
   // a scrambled number from a tile's column and row, so clouds laid down in bulk don't fall into a pattern
   const scramble = (col, row) => { let h = (Math.imul(col + 101, 73856093) ^ Math.imul(row + 211, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 0.97, STRETCH_Y = 1.06; // each cloud is about one hexagon wide and tall
+  const PX0 = 4, CLOUD_CELLS = {}, STRETCH_X = 1, STRETCH_Y = 1; // each cloud is about one hexagon wide and tall
   function cloudPixels(style, PX = PX0) {
     const look = style % CLOUDS.length, key = look + '@' + PX;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
     const { puffs } = CLOUDS[look];
     const inside = (cx, cy, grow, dx, dy, shrink) => puffs.some(([px, py, r]) => {
-      const rr = Math.max(r * 0.5, r - shrink);
+      const rr = Math.max(r * 0.3, r - shrink * (r > 45 ? 2.2 : 0.55)); // the big core is shrunk more, so the bumps stand out
       const ex = (cx - (px + dx) * STRETCH_X) / (rr * STRETCH_X + grow), ey = (cy - (py + dy) * STRETCH_Y) / (rr * STRETCH_Y + grow);
       return ex * ex + ey * ey <= 1;
     });
@@ -147,26 +152,6 @@
       shown.length = 0;
       cells.forEach(([col, row], i) => shown.push({ id: 'cover-' + col + '-' + row, team: '', cover: true, style: scramble(col, row) % CLOUDS.length, col, row }));
     }
-    shown.filter((f) => f.cover).forEach((f) => { // under the clouds of a full cover, a plain shaded hexagon each, so not even a speck of tile can show where the clouds meet
-      const { x, y } = hexAt(f.col, f.row);
-      fogLayer.appendChild(make('polygon', { points: corners(x, y, SIZE + 1), fill: '#ddd2b6', 'pointer-events': 'none' }));
-    });
-    // where fogged tiles touch, fill the join with the cloud base colour (a diamond across each shared edge, a triangle at each shared corner), so no gaps can show between the clouds from any team's view
-    const part = shown.filter((f) => !f.cover).map((f) => ({ f, c: hexAt(f.col, f.row) }));
-    const touching = (a, b) => Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) < SIZE * 1.8;
-    const baseFill = { fill: '#ddd2b6', stroke: '#ddd2b6', 'stroke-width': 3, 'stroke-linejoin': 'round', 'pointer-events': 'none' };
-    const pointsOf = (pts) => pts.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
-    part.forEach((a, i) => {
-      const near = [];
-      for (let j = i + 1; j < part.length; j++) if (touching(a, part[j])) near.push(j);
-      near.forEach((j) => {
-        const b = part[j];
-        const mx = (a.c.x + b.c.x) / 2, my = (a.c.y + b.c.y) / 2, dx = b.c.x - a.c.x, dy = b.c.y - a.c.y, len = Math.hypot(dx, dy);
-        const px = -dy / len * (SIZE / 2), py = dx / len * (SIZE / 2);
-        fogLayer.appendChild(make('polygon', { points: pointsOf([a.c, { x: mx + px, y: my + py }, b.c, { x: mx - px, y: my - py }]), ...baseFill }));
-        near.forEach((k) => { if (k > j && touching(b, part[k])) fogLayer.appendChild(make('polygon', { points: pointsOf([a.c, b.c, part[k].c]), ...baseFill })); });
-      });
-    });
     // in a full cover the four team tiles stay clear: the clouds of their neighbours may only lap over their edges
     defs.querySelectorAll('#fog-hole').forEach((m) => m.remove());
     if (shown.some((f) => f.cover)) {
