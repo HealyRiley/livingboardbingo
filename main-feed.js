@@ -15,6 +15,7 @@
     say,
     listUrl: '/api/submissions?all=1',
     showBoss: true,
+    folders: true, // earlier days' approved pictures go into one folder per day
   });
   window.whoAmI.then((me) => {
     feed.setMe(me);

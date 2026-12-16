@@ -14,6 +14,7 @@ const { BOSSES: BOSS_DATA } = require('../boss-data.js');
 
 const BOSSES = Object.keys(BOSS_DATA);
 const MAX_LISTED = 100; // how many pictures a boss page shows
+const MAX_ALL = 600; // how many the main page loads, since older approved ones sit in daily folders
 const MAX_BASE64 = 800000; // about 600 KB of picture, which the database accepts in one go
 const MAX_THUMB = 20000; // the tiny preview
 const UPLOADS_PER_MINUTE = 12;
@@ -64,9 +65,9 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.all) {
       // only bosses that have ever had a post (zulrah and vorkath existed before this list was kept)
       const used = new Set(['zulrah', 'vorkath', ...(((await redis('SMEMBERS', 'lbb:boss-posts').catch(() => [])) || []))]);
-      const lists = await Promise.all(BOSSES.filter((b) => used.has(b)).map(async (b) => (await readList('lbb:subs:' + b, MAX_LISTED)).map((entry) => ({ ...entry, boss: b }))));
+      const lists = await Promise.all(BOSSES.filter((b) => used.has(b)).map(async (b) => (await readList('lbb:subs:' + b, MAX_ALL)).map((entry) => ({ ...entry, boss: b }))));
       const [visible, mods] = await Promise.all([postFilter(req), modIds()]);
-      const all = lists.flat().filter(visible).sort((a, b) => b.time - a.time).slice(0, MAX_LISTED);
+      const all = lists.flat().filter(visible).sort((a, b) => b.time - a.time).slice(0, MAX_ALL);
       res.setHeader('Cache-Control', 'private, no-store'); // different for every team, so it must not be shared
       return res.status(200).json({ submissions: all.map((entry) => publicFields(entry, mods)) });
     }
