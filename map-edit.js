@@ -75,33 +75,12 @@
     { puffs: [[2, 0, 30], [-31, 2, 23], [28, 2, 25], [-10, -21, 22], [22, -21, 20], [-26, 18, 21], [18, 25, 22], [-2, 24, 19]],
       lines: ['M-18 -14 q-9 6 -6 17', 'M14 -18 q9 4 9 14', 'M-28 12 q2 9 12 10', 'M28 14 q-4 9 -13 10', 'M-4 8 q5 7 13 5'] },
   ];
-  // A little spiral (cx, cy: its middle, r: its size, dir: 1 or -1 for which way it winds, rot: where it starts, in turns of a circle)
-  function swirl(cx, cy, r, dir, rot) {
-    const turns = 1.6;
-    let d = '';
-    for (let i = 0; i <= 28; i++) {
-      const t = i / 28;
-      const angle = (rot + dir * t * turns) * Math.PI * 2;
-      const radius = r * (0.18 + 0.82 * (1 - t));
-      d += (i ? ' L' : 'M') + (cx + Math.cos(angle) * radius).toFixed(1) + ' ' + (cy + Math.sin(angle) * radius).toFixed(1);
-    }
-    return d;
-  }
   function cloud(f, organiser) {
     const { x, y } = hexAt(f.col, f.row);
     const { puffs, lines } = CLOUDS[(f.style || 0) % CLOUDS.length];
     const g = make('g', { class: 'fog', 'data-kind': 'fog', 'data-id': f.id });
     const edge = organiser ? colourOf(f.team) : '#dccb9f'; // organisers get a team-coloured outline
     const body = make('g', { transform: 'translate(' + x + ' ' + y + ')' });
-    // curly tails poking out of the outline (behind the cloud), on the puffs that face outward
-    puffs.forEach(([dx, dy, r], i) => {
-      const len = Math.hypot(dx, dy);
-      if (i === 0 || len < 15) return;
-      const ang = Math.atan2(dy, dx) + (i % 2 ? 0.35 : -0.35);
-      const dir = i % 2 ? 1 : -1;
-      const cx = dx + Math.cos(ang) * (r + 6), cy = dy + Math.sin(ang) * (r + 6);
-      body.appendChild(make('path', { d: swirl(cx, cy, 8, dir, ang / (Math.PI * 2) + 0.5), fill: 'none', stroke: edge, 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    });
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r: r + 4, fill: edge })));
     puffs.forEach(([dx, dy, r]) => body.appendChild(make('circle', { cx: dx, cy: dy, r, fill: '#fff4d6' })));
     // curved ripple lines just inside the outline of each puff, for texture
