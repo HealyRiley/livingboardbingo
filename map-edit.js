@@ -444,7 +444,10 @@
     item.className = 'map-tool';
     item.innerHTML = icon;
     item.append(label);
-    item.addEventListener('click', () => setTool(tool === name ? null : name));
+    item.addEventListener('click', () => {
+      if (item.classList.contains('off')) return tell('Pick a team viewer first: lines are drawn and erased in that team\'s colour.');
+      setTool(tool === name ? null : name);
+    });
     item.dataset.tool = name;
     panel.appendChild(item);
     return item;
@@ -467,7 +470,7 @@
   const fogItem = draggable('Fog of war', cloudIcon('#fff'), 'fog');
   draggable('Team tile', hex('#8f8f8f', '#5b5b5b'), 'newhome');
   const drawItem = toggle('Draw line', pencilIcon('#8f8f8f'), 'draw');
-  toggle('Eraser', eraserIcon, 'erase');
+  const eraserItem = toggle('Eraser', eraserIcon, 'erase');
   const hint = document.createElement('p');
   hint.className = 'map-hint';
   hint.textContent = 'Drag a tile onto the board, or click it and then click the board. Right click anything you placed to delete it. Fog and lines use the team viewer you are in.';
@@ -479,6 +482,9 @@
     const colour = team ? colourOf(team) : '#8f8f8f';
     drawItem.querySelector('path').setAttribute('fill', colour);
     fogItem.classList.toggle('off', !team);
+    drawItem.classList.toggle('off', !team); // line tools need a team viewer
+    eraserItem.classList.toggle('off', !team);
+    if (!team && (tool === 'draw' || tool === 'erase')) setTool(null);
     fogItem.querySelectorAll('g')[0].setAttribute('fill', team ? colour : '#dccb9f');
   }
 
