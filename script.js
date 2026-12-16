@@ -232,6 +232,21 @@ function clampView(x, y, w, h) {
   return { x: Math.min(Math.max(a, b), Math.max(Math.min(a, b), x)), y: Math.min(Math.max(c, d), Math.max(Math.min(c, d), y)) };
 }
 
+// The view is written to the page at most once per frame, and the heavy fog filter is switched off while the board is moving, so panning and zooming stay smooth
+let framePending = false;
+let movingTimer;
+function draw() {
+  svg.classList.add('moving');
+  clearTimeout(movingTimer);
+  movingTimer = setTimeout(() => svg.classList.remove('moving'), 160);
+  if (framePending) return;
+  framePending = true;
+  requestAnimationFrame(() => {
+    framePending = false;
+    svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '));
+  });
+}
+
 // Hold the middle mouse button (the wheel) and drag to move the island around
 let panning = null;
 svg.addEventListener('mousedown', (e) => {
@@ -246,31 +261,37 @@ window.addEventListener('mousemove', (e) => {
   const { view: v, fit } = panning;
   const { x, y } = clampView(v.x - (e.clientX - panning.x) / fit, v.y - (e.clientY - panning.y) / fit, v.w, v.h);
   view = { ...v, x, y };
-  svg.setAttribute('viewBox', [x, y, v.w, v.h].join(' '));
+  draw();
 });
 window.addEventListener('mouseup', (e) => { if (e.button === 1 && panning) { panning = null; svg.style.cursor = ''; } });
 svg.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 
+// Ctrl + wheel sets a target zoom; the board eases towards it a little each frame, keeping the point under the mouse still
+let targetZoom = 1;
+let anchor = null; // { px, py, fx, fy }: the picture point under the mouse, and where in the view it sits
+let easing = false;
+function ease() {
+  const next = zoom + (targetZoom - zoom) * 0.16;
+  zoom = Math.abs(targetZoom - next) < 0.002 ? targetZoom : next;
+  const w = full.w / zoom;
+  const h = full.h / zoom;
+  const { x, y } = clampView(anchor.px - anchor.fx * w, anchor.py - anchor.fy * h, w, h);
+  view = { x, y, w, h };
+  draw();
+  if (zoom !== targetZoom) requestAnimationFrame(ease); else easing = false;
+}
 svg.addEventListener('wheel', (e) => {
   if (!e.ctrlKey) return; // a plain scroll wheel scrolls the page; hold Ctrl (or pinch on a trackpad) to zoom the board
   e.preventDefault();
-  const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.0725 : e.ctrlKey ? 0.0145 : 0.002175))));
-  if (next === zoom) return;
+  const step = Math.max(-60, Math.min(60, e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY)); // slow: one notch is about a third more or less
+  targetZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, targetZoom * Math.exp(-step * 0.005)));
   const box = svg.getBoundingClientRect();
   // where the mouse is, as a fraction of the picture (the picture is fitted and centred inside the svg element)
   const fit = Math.min(box.width / view.w, box.height / view.h);
   const px = view.x + (e.clientX - box.left - (box.width - view.w * fit) / 2) / fit;
   const py = view.y + (e.clientY - box.top - (box.height - view.h * fit) / 2) / fit;
-  const fx = (px - view.x) / view.w;
-  const fy = (py - view.y) / view.h;
-  zoom = next;
-  const w = full.w / zoom;
-  const h = full.h / zoom;
-  let x = px - fx * w;
-  let y = py - fy * h;
-  ({ x, y } = clampView(x, y, w, h));
-  view = { x, y, w, h };
-  svg.setAttribute('viewBox', [x, y, w, h].join(' '));
+  anchor = { px, py, fx: (px - view.x) / view.w, fy: (py - view.y) / view.h };
+  if (!easing) { easing = true; requestAnimationFrame(ease); }
 }, { passive: false });
 
 
