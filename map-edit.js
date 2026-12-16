@@ -12,6 +12,7 @@
   let me = {};
   let map = { tiles: [], homes: {}, bosses: {}, hidden: [], fog: [], lines: [] };
   let tool = null; // 'draw', 'erase' or null
+  window.mapToolActive = () => Boolean(me.isOrganiser && tool); // boss tiles don't open while an organiser has a map tool selected
   let dragKind = null; // what is being dragged out of the side panel: 'blank', 'fog' or 'home:<team>'
 
   const layer = (name) => { const g = make('g', { class: name }); svg.appendChild(g); return g; };

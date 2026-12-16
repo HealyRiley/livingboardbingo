@@ -125,7 +125,7 @@ function renderBossTiles(placed) {
     if (!spot) return;
     const { x, y } = centre(spot.col, spot.row);
     const link = make('g', { class: 'boss-tile', role: 'link', tabindex: 0, 'aria-label': boss.name + ' submissions', 'data-boss': id });
-    const open = () => { location.href = 'boss.html?boss=' + id; };
+    const open = () => { if (window.mapToolActive && window.mapToolActive()) return; location.href = 'boss.html?boss=' + id; }; // with a map tool selected, a click places things instead
     link.addEventListener('click', open);
     link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     link.appendChild(make('title', {}, boss.name));
