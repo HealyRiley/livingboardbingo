@@ -1,0 +1,100 @@
+// What the organisers have added to the board: extra blank tiles, moved or removed team tiles,
+// fog of war (different for each team) and drawn lines.
+//   GET  /api/map                       -> { tiles, homes, fog, lines }
+//   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
+// Actions: addTile {col,row}, delTile {id}, setHome {team,col,row}, delHome {team},
+//          addFog {col,row,team}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
+// Fog is only sent to the team it hides from (and to organisers). Visitors who aren't on a team get every
+// team's fog, so logging out never reveals anything.
+const crypto = require('crypto');
+const { redis } = require('./_redis');
+const { reviewScope, getSession } = require('./_session');
+
+const KEY = 'lbb:map';
+const TEAMS = ['1', '2', '3', '4'];
+const MAX_ITEMS = 400;
+
+const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+const number = (n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 5000;
+const newId = () => crypto.randomBytes(6).toString('hex');
+
+async function load() {
+  const stored = await redis('GET', KEY);
+  const map = stored ? JSON.parse(stored) : {};
+  return { tiles: map.tiles || [], homes: map.homes || {}, fog: map.fog || [], lines: map.lines || [] };
+}
+
+// What this visitor is allowed to see
+async function viewFor(map, req, isOrganiser) {
+  let fog = map.fog;
+  if (!isOrganiser) {
+    const session = await getSession(req).catch(() => null);
+    const entry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
+    const team = entry ? JSON.parse(entry).team : null;
+    if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
+  }
+  return { tiles: map.tiles, homes: map.homes, fog, lines: map.lines };
+}
+
+module.exports = async function handler(req, res) {
+  try {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const map = await load();
+    if (req.method === 'GET') {
+      const organiser = (await reviewScope(req)) === 'all';
+      return res.status(200).json(await viewFor(map, req, organiser));
+    }
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET or POST.' });
+    if ((await reviewScope(req)) !== 'all') return res.status(403).json({ error: 'Only event coordinators and the admin can change the map.' });
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    const team = String(body.team || '');
+    const at = { col: Number(body.col), row: Number(body.row) };
+    const placed = () => whole(at.col, -20, 60) && whole(at.row, -20, 60);
+    const bad = (message) => res.status(400).json({ error: message });
+    if (map.tiles.length + map.fog.length + map.lines.length > MAX_ITEMS * 3) return bad('The map is full.');
+
+    switch (body.action) {
+      case 'addTile':
+        if (!placed()) return bad('Bad position.');
+        if (!map.tiles.some((t) => t.col === at.col && t.row === at.row)) map.tiles.push({ id: newId(), ...at });
+        break;
+      case 'delTile': {
+        const gone = map.tiles.find((t) => t.id === body.id);
+        map.tiles = map.tiles.filter((t) => t.id !== body.id);
+        if (gone) map.fog = map.fog.filter((f) => f.col !== gone.col || f.row !== gone.row); // fog on that spot goes with it
+        break;
+      }
+      case 'setHome':
+        if (!TEAMS.includes(team) || !placed()) return bad('Bad team or position.');
+        map.homes[team] = at;
+        break;
+      case 'delHome':
+        if (!TEAMS.includes(team)) return bad('Bad team.');
+        map.homes[team] = null;
+        break;
+      case 'addFog':
+        if (!TEAMS.includes(team) || !placed()) return bad('Bad team or position.');
+        if (!map.fog.some((f) => f.team === team && f.col === at.col && f.row === at.row)) map.fog.push({ id: newId(), team, ...at });
+        break;
+      case 'delFog':
+        map.fog = map.fog.filter((f) => f.id !== body.id);
+        break;
+      case 'addLine': {
+        const [x1, y1, x2, y2] = [body.x1, body.y1, body.x2, body.y2].map(Number);
+        if (![x1, y1, x2, y2].every(number) || !TEAMS.includes(team)) return bad('Bad line.');
+        map.lines.push({ id: newId(), team, x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2) });
+        break;
+      }
+      case 'delLine':
+        map.lines = map.lines.filter((l) => l.id !== body.id);
+        break;
+      default:
+        return bad('Unknown action.');
+    }
+    await redis('SET', KEY, JSON.stringify(map));
+    return res.status(200).json(await viewFor(map, req, true));
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+};

@@ -119,17 +119,31 @@ tiles.forEach(({ col, row }, index) => {
 });
 
 // ---- Each team gets a coloured hexagon of its own, just off the island, with its name inside ----
-TEAMS.forEach((team) => {
-  const [, mid, dark] = team.roof;
-
-  const { x, y } = centre(team.col, team.row);
-  const home = make('g');
-  home.appendChild(make('title', {}, team.name));
-  home.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-  home.appendChild(make('polygon', { points: corners(x, y, SIZE - GAP), fill: mid, stroke: dark, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-  home.appendChild(make('text', { class: 'team-name', x, y: y + 8 }, team.name));
-  svg.appendChild(home);
-});
+// Organisers can move, remove and re-add these (see map-edit.js), so they are drawn by this function.
+const homeLayer = make('g');
+svg.appendChild(homeLayer);
+// homes: { '1': { col, row } to move it, '1': null to remove it }; a team that isn't listed stays where it started
+function homePosition(index, homes) {
+  const override = homes && homes[String(index + 1)];
+  if (override === null) return null;
+  return override || { col: TEAMS[index].col, row: TEAMS[index].row };
+}
+function renderHomes(homes) {
+  homeLayer.textContent = '';
+  TEAMS.forEach((team, index) => {
+    const spot = homePosition(index, homes);
+    if (!spot) return;
+    const [, mid, dark] = team.roof;
+    const { x, y } = centre(spot.col, spot.row);
+    const home = make('g', { class: 'team-home', 'data-team': index + 1 });
+    home.appendChild(make('title', {}, team.name));
+    home.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
+    home.appendChild(make('polygon', { points: corners(x, y, SIZE - GAP), fill: mid, stroke: dark, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+    home.appendChild(make('text', { class: 'team-name', x, y: y + 8 }, team.name));
+    homeLayer.appendChild(home);
+  });
+}
+renderHomes({});
 
 // Fit the drawing to the board and houses, with a little room around the edge
 const everything = tiles.concat(TEAMS);
