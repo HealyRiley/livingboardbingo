@@ -65,19 +65,15 @@
   const hexAt = (col, row) => { const { x, y } = centre(col, row); return { x, y, points: corners(x, y, SIZE - GAP) }; };
 
   // A puffy cream cartoon cloud with a few darker lines for texture. There are four looks; one is picked at random when fog is placed.
-  const CLOUDS = [ // nine looks, loosely after the classic cartoon cloud sheet: [x, y, radius] for each puff
+  const CLOUDS = [ // five looks, loosely after the classic cartoon cloud sheet: [x, y, radius] for each puff
     { puffs: [[-34, 6, 18], [-14, -6, 22], [10, -10, 24], [32, 2, 20], [-22, 14, 17], [4, 16, 20], [26, 14, 16]] },
-    { puffs: [[-26, -10, 26], [0, -4, 22], [24, 4, 20], [-30, 12, 17], [-6, 16, 19], [18, 16, 17], [38, 10, 12]] },
     { puffs: [[14, -14, 28], [-16, 0, 22], [-36, 10, 14], [36, 6, 20], [-4, 14, 20], [22, 18, 16]] },
     { puffs: [[-36, 8, 16], [-18, -2, 20], [4, -6, 22], [28, 0, 20], [44, 10, 13], [-8, 14, 18], [18, 14, 17]] },
-    { puffs: [[-20, -12, 26], [8, -2, 22], [32, 8, 18], [-34, 10, 16], [-10, 16, 18], [14, 18, 16]] },
     { puffs: [[-22, -4, 22], [14, -12, 26], [40, 6, 16], [-40, 10, 14], [-6, 14, 20], [22, 16, 17]] },
-    { puffs: [[-8, -12, 24], [16, 0, 20], [-26, 6, 18], [-6, 12, 20], [30, 12, 14], [10, 18, 16]] },
     { puffs: [[0, -12, 26], [-26, -2, 20], [26, 0, 20], [-42, 10, 13], [42, 10, 13], [-14, 14, 18], [14, 14, 18]] },
-    { puffs: [[18, -10, 26], [-8, 0, 22], [-32, 8, 18], [40, 10, 14], [4, 16, 18], [-16, 18, 14]] },
   ];
   // Pixel-art clouds: each look is drawn on a coarse grid (PX units per pixel) in three beige tones with a one-pixel outline.
-  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.5, STRETCH_Y = 1.3; // the clouds are drawn larger and stretched wide so neighbouring ones overlap and cover the hexagons
+  const PX = 4, CLOUD_CELLS = {}, STRETCH_X = 1.1, STRETCH_Y = 1.25; // each cloud is about one hexagon wide and tall
   function cloudPixels(style) {
     const key = style % CLOUDS.length;
     if (CLOUD_CELLS[key]) return CLOUD_CELLS[key];
