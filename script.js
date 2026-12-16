@@ -114,36 +114,33 @@ function splits(words, n) { // every way of cutting the words into n runs of nei
   for (let i = 1; i <= words.length - n + 1; i++) splits(words.slice(i), n - 1).forEach((rest) => out.push([words.slice(0, i).join(' '), ...rest]));
   return out;
 }
+const BAND_MAX = (2 * HALF_HEIGHT) / 3; // the dark band and the words stay within the bottom third of the hexagon
 function layoutLabel(name) {
   const words = name.split(' ');
-  for (const size of [22, 20, 18, 16, 14, 13, 12, 11]) {
-    const lineHeight = size + 2;
-    for (let n = 1; n <= Math.min(3, words.length); n++) {
-      if ((n === 2 && size > 16) || (n === 3 && size > 13)) continue; // lines of text stay smaller than a single line, as before
-      if (n === 1 && size < 14 && words.length > 1) continue; // rather split a long name than make it tiny
+  const attempt = (margin, sizes) => {
+    for (const [n, size] of sizes) {
+      if (n > words.length) continue;
+      const lineHeight = n === 1 ? size + 2 : size + 1;
       const blockHeight = n * lineHeight;
-      for (const lift of [0, 4, 8, 12, 16]) { // the words sit at the bottom of the hexagon, a little higher only if they need the room
-        const centre = HALF_HEIGHT - (blockHeight + 8) / 2 - lift;
-        const fits = (lines) => lines.every((line, i) => {
-          const lineCentre = centre - blockHeight / 2 + lineHeight * (i + 0.5);
-          const reach = Math.abs(lineCentre) + size / 2; // the edge of the letters furthest from the tile's centre
-          return reach <= HALF_HEIGHT - 2 && textWidth(line, size) <= 2 * (R - reach / Math.sqrt(3)) - 6;
-        });
-        const found = splits(words, n).find(fits);
-        if (found) {
-          const bandTop = centre - blockHeight / 2 - 4;
-          return {
-            size,
-            lines: found,
-            bandTop,
-            bandHeight: HALF_HEIGHT + 4 - bandTop, // the dark band runs down to the bottom edge of the hexagon
-            centres: found.map((_, i) => centre - blockHeight / 2 + lineHeight * (i + 0.5)),
-          };
-        }
-      }
+      const bandHeight = Math.min(BAND_MAX, blockHeight + 6);
+      const bandTop = HALF_HEIGHT - bandHeight;
+      const centre = bandTop + bandHeight / 2;
+      const fits = (lines) => lines.every((line, i) => {
+        const lineCentre = centre - blockHeight / 2 + lineHeight * (i + 0.5);
+        const reach = lineCentre + size / 2; // the edge of the letters furthest from the tile's centre
+        return textWidth(line, size) <= 2 * (R - reach / Math.sqrt(3)) - margin;
+      });
+      const found = splits(words, n).find(fits);
+      if (found) return { size, lines: found, bandTop, bandHeight, centres: found.map((_, i) => centre - blockHeight / 2 + lineHeight * (i + 0.5)) };
     }
-  }
-  return { size: 11, lines: [name], bandTop: 14, bandHeight: HALF_HEIGHT - 10, centres: [26] };
+    return null;
+  };
+  const singles = [16, 14, 13, 12, 11].map((size) => [1, size]);
+  const doubles = [11, 10].map((size) => [2, size]);
+  return attempt(6, [...singles.slice(0, 2), ...doubles.slice(0, 1), ...singles.slice(2), ...doubles.slice(1)])
+    || attempt(1, [[1, 11], [2, 11], [1, 10], [2, 10]])
+    || attempt(-8, [[2, 10], [1, 10]]) // very long names: a little clipping at the corners is better than unreadable letters
+    || { size: 10, lines: [name], bandTop: HALF_HEIGHT - 20, bandHeight: 20, centres: [HALF_HEIGHT - 10] };
 }
 let lastPlaced = {};
 function renderBossTiles(placed) {
