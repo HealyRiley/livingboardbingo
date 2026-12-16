@@ -128,7 +128,7 @@ window.makeFeed = function makeFeed({ shots, none, say, listUrl, showBoss }) {
       text.append('Submitted by ', name);
       if (s.mod) {
         const icon = document.createElement('img');
-        icon.src = 'mod-icon.png';
+        icon.src = 'mod-icon.png?v=2';
         icon.alt = 'Moderator';
         icon.title = 'Moderator';
         icon.className = 'mod-icon';

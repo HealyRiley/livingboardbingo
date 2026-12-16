@@ -11,7 +11,7 @@
   // The gavel shown beside a Discord moderator's name
   const modIcon = () => {
     const icon = document.createElement('img');
-    icon.src = 'mod-icon.png';
+    icon.src = 'mod-icon.png?v=2';
     icon.alt = 'Moderator';
     icon.title = 'Moderator: ask them to approve a submission';
     icon.className = 'mod-icon';
