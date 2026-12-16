@@ -264,6 +264,20 @@
     }
   });
 
+  // A tile or cloud picked up from the panel: the ghost follows the mouse, a click places it
+  const placing = () => (tool && tool.startsWith('place:') ? tool.slice(6) : null);
+  svg.addEventListener('mousemove', (e) => {
+    const kind = placing();
+    if (!kind || !me.isOrganiser) return;
+    const cell = snap(toSvg(e));
+    showGhost(cell, allowed(kind, cell));
+  });
+  svg.addEventListener('mouseleave', () => { if (placing()) showGhost(null); });
+  svg.addEventListener('click', (e) => {
+    const kind = placing();
+    if (kind && me.isOrganiser) { place(kind, snap(toSvg(e))); return; }
+  });
+
   // Eraser: click a line to remove it
   svg.addEventListener('click', (e) => {
     if (tool !== 'erase' || !me.isOrganiser) return;
@@ -348,6 +362,9 @@
       e.dataTransfer.setData('text/plain', kind);
     });
     item.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
+    // Or click it to pick it up, then click on the board to place it (click it again, or press Escape, to put it down)
+    item.dataset.tool = 'place:' + kind;
+    item.addEventListener('click', () => setTool(tool === 'place:' + kind ? null : 'place:' + kind));
     panel.appendChild(item);
     return item;
   };
@@ -364,9 +381,11 @@
   };
   function setTool(name) {
     tool = name;
-    svg.style.cursor = name === 'draw' ? 'crosshair' : name === 'erase' ? 'pointer' : '';
+    svg.style.cursor = name === 'erase' ? 'pointer' : name ? 'crosshair' : '';
+    showGhost(null);
     panel.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === name));
     if (name === 'draw' && !viewing()) tell('Pick a team viewer first: lines are drawn in that team\'s colour.');
+    if (name === 'place:fog' && !viewing()) tell('Pick a team viewer first: fog is placed for one team at a time.');
     render();
   }
 
@@ -381,7 +400,7 @@
   toggle('Eraser', eraserIcon, 'erase');
   const hint = document.createElement('p');
   hint.className = 'map-hint';
-  hint.textContent = 'Drag a tile onto the board. Right click anything you placed to delete it. Fog and lines use the team viewer you are in.';
+  hint.textContent = 'Drag a tile onto the board, or click it and then click the board. Right click anything you placed to delete it. Fog and lines use the team viewer you are in.';
   panel.append(hint, note);
 
   function updatePanel() {
