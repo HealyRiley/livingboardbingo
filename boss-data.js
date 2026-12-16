@@ -174,14 +174,21 @@ const BOSSES = {
       ["Immaculate mole skin", "Immaculate_mole_skin.png"],
     ],
   },
-  'crazy-archaeologist-chaos-fanatic': {
-    name: "Crazy archaeologist & Chaos Fanatic",
+  'crazy-archaeologist': {
+    name: "Crazy archaeologist",
     tier: 'Medium',
     tileImage: "Crazy_Archaeologist_icon_(mobile).png", // the picture shown on the board tile
     items: [
       ["Odium shard 2", "Odium_shard_2.png"],
       ["Malediction shard 2", "Malediction_shard_2.png"],
       ["Fedora", "Fedora.png"],
+    ],
+  },
+  'chaos-fanatic': {
+    name: "Chaos Fanatic",
+    tier: 'Medium',
+    tileImage: "Chaos_Fanatic_icon_(mobile).png", // the picture shown on the board tile
+    items: [
       ["Pet chaos elemental", "Pet_chaos_elemental.png"],
       ["Odium shard 1", "Odium_shard_1.png"],
       ["Malediction shard 1", "Malediction_shard_1.png"],
