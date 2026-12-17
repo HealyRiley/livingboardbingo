@@ -46,17 +46,17 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   .item img { max-width: 48px; max-height: 48px; image-rendering: pixelated; }
   .item .name { color: #fff; }
   /* Items marked by teams: the team's colour on top, lightly blurred until approved */
-  .item { position: relative; overflow: hidden; cursor: pointer; user-select: none; }
+  .item { position: relative; overflow: visible; cursor: pointer; user-select: none; }
   .item.extra { display: flex; align-items: center; justify-content: center; min-height: 92px; }
   .item.extra[hidden] { display: none; }
   .item.extra .name, .item.extra .custom-input { color: #fff; font-family: 'RuneScape Plain 12', sans-serif; font-size: 20px; text-align: center; }
   .item.extra.any .name { font-size: 36px; line-height: 1; }
   .item.extra .custom-input { width: 100%; background: transparent; border: 0; outline: 0; }
   .item.extra .custom-input::placeholder { color: #aaa; }
-  .item .points { position: absolute; top: 4px; right: 8px; color: #fff; font-size: 20px; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  .item .points { position: absolute; top: -16px; right: -14px; z-index: 3; color: #fff; font-size: 48px; line-height: 1; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
   .item .points-input { position: absolute; top: 4px; right: 6px; width: 70px; box-sizing: border-box; font: 18px 'RuneScape Plain 12', Arial, sans-serif; color: #fff; background: #1b1b1b; border: 1px solid #ffff00; padding: 1px 4px; text-align: right; }
   .item:hover { border-color: #ffff00; }
-  .claims { position: absolute; inset: 0; display: flex; pointer-events: none; }
+  .claims { position: absolute; inset: 0; border-radius: 2px; overflow: hidden; display: flex; pointer-events: none; }
   .claims .band { flex: 1; opacity: .78; }
   .claims .band.pending { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
   .claim-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px;
@@ -126,6 +126,6 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 <script src="auth.js?v=6"></script>
 <script src="boss-data.js?v=10"></script>
 <script src="feed.js?v=9"></script>
-<script src="boss.js?v=19"></script>
+<script src="boss.js?v=20"></script>
 </body>
 </html>

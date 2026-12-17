@@ -163,7 +163,7 @@ if (boss) {
       const extra = item - boss.items.length;
       card.querySelectorAll('.points').forEach((el) => el.remove());
       const value = points[bossId + ':' + item];
-      if (value && !card.querySelector('.points-input')) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = 'Points: ' + value; card.appendChild(badge); }
+      if (value && !card.querySelector('.points-input')) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = value; card.appendChild(badge); }
       if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
       // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
       const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
