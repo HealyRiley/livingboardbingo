@@ -157,7 +157,7 @@ if (boss) {
         if (document.activeElement !== input) input.value = ex.text || '';
       }
       card.hidden = isHidden && !me.isOrganiser;
-      card.style.opacity = isHidden && me.isOrganiser ? '0.25' : '';
+      card.style.opacity = isHidden && me.isOrganiser ? (extra >= 0 ? '0.6' : '0.25') : '';
       card.title = isHidden && me.isOrganiser ? 'Hidden from players' : '';
     });
   }
