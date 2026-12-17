@@ -10,7 +10,7 @@ window.__early = {};
 window.takeEarly = function (url) { var e = window.__early[url]; delete window.__early[url]; return e || null; };
 ['/api/auth/me', '/api/map', '/api/tiles', '/api/folders', '/api/submissions?all=1'].forEach(function (u) { window.__early[u] = fetch(u, { cache: 'no-store' }).catch(function () { return null; }); });
 </script>
-<link rel="prefetch" href="boss.js?v=9">
+<link rel="prefetch" href="boss.js?v=10">
 <link rel="stylesheet" href="feed.css?v=9">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */

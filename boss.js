@@ -24,6 +24,29 @@ if (!boss) {
     card.append(pic, label);
     list.appendChild(card);
   });
+  // Two extra white boxes, hidden until an organiser reveals them from the right-click menu
+  ['any', 'custom'].forEach((which) => {
+    const card = document.createElement('div');
+    card.className = 'item extra ' + which;
+    card.hidden = true;
+    if (which === 'any') {
+      const label = document.createElement('div');
+      label.className = 'name';
+      label.textContent = 'Any unique drop';
+      card.appendChild(label);
+    } else {
+      const label = document.createElement('div');
+      label.className = 'name custom-text';
+      const input = document.createElement('input');
+      input.className = 'custom-input';
+      input.maxLength = 120;
+      input.placeholder = 'Type here';
+      input.hidden = true;
+      input.addEventListener('click', (e) => e.stopPropagation());
+      card.append(label, input);
+    }
+    list.appendChild(card);
+  });
 }
 
 // ---- Submissions ----
@@ -119,9 +142,20 @@ if (boss) {
   // ---- Hidden drops ----
   // The admin and Event Coordinators can hide a unique drop: they still see it faintly, everyone else doesn't see it at all.
   let hidden = new Set();
+  let extras = {};
   function applyHidden() {
+    const ex = extras[bossId] || {};
     document.querySelectorAll('#items .item').forEach((card, item) => {
-      const isHidden = hidden.has(bossId + ':' + item);
+      const extra = item - boss.items.length; // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
+      const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
+      if (extra === 1) {
+        const label = card.querySelector('.custom-text');
+        const input = card.querySelector('.custom-input');
+        label.textContent = ex.text || '';
+        label.hidden = Boolean(me.isOrganiser);
+        input.hidden = !me.isOrganiser;
+        if (document.activeElement !== input) input.value = ex.text || '';
+      }
       card.hidden = isHidden && !me.isOrganiser;
       card.style.opacity = isHidden && me.isOrganiser ? '0.25' : '';
       card.title = isHidden && me.isOrganiser ? 'Hidden from players' : '';
@@ -165,15 +199,32 @@ if (boss) {
     setTimeout(() => { instructionsStatus.textContent = ''; }, 4000);
   });
 
+  const entryOf = (item) => boss.items[item] || (item === boss.items.length ? ['Any unique drop', ''] : [(extras[bossId] || {}).text || 'Custom box', '']);
   async function loadHidden() {
     try {
       const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
+      extras = data.extras || {};
       showNote((data.notes || {})[bossId]);
       applyHidden();
     } catch (e) { /* try again next time */ }
   }
+  async function setExtra(which, fields) {
+    try {
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setExtra', boss: bossId, which, ...fields }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      extras = data.extras || {};
+      applyHidden();
+      if (fields.shown !== undefined) say(fields.shown ? 'Shown: players can see this box now.' : 'Hidden: players can no longer see this box.');
+    } catch (error) {
+      say(error.message, true);
+    }
+  }
+  document.querySelector('#items .custom-input').addEventListener('change', (e) => setExtra('custom', { text: e.target.value }));
   async function setHidden(item, value) {
+    const extra = item - boss.items.length;
+    if (extra >= 0) return setExtra(extra === 0 ? 'any' : 'custom', { shown: !value });
     try {
       const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'hideItem', boss: bossId, item, hidden: value }) });
       const data = await response.json().catch(() => ({}));
@@ -285,13 +336,17 @@ if (boss) {
     itemMenu.textContent = '';
     const title = document.createElement('div');
     title.className = 'menu-title';
-    title.textContent = boss.items[item][0];
+    title.textContent = entryOf(item)[0];
     itemMenu.appendChild(title);
     const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
     const options = mine.filter((c) => mayAct(c.team)).map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
     const removable = mine.filter((c) => mayAct(c.team));
     if (removable.length > 1) options.push(['Remove all colours', async () => { for (const c of removable) await removeClaim(item, c.team); }]);
-    if (me.isOrganiser) options.push([hidden.has(bossId + ':' + item) ? 'Reveal this drop' : 'Hide this drop', () => setHidden(item, !hidden.has(bossId + ':' + item))]);
+    if (me.isOrganiser) {
+      const extra = item - boss.items.length;
+      const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
+      options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + (extra >= 0 ? 'box' : 'drop'), () => setHidden(item, !isHidden)]);
+    }
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
@@ -333,9 +388,9 @@ if (boss) {
     reviewItem = item;
     const box = itemReview.querySelector('.item-review-box');
     box.textContent = '';
-    const [name, image] = boss.items[item];
+    const [name, image] = entryOf(item);
     const pic = document.createElement('img');
-    pic.src = WIKI + image;
+    if (image) pic.src = WIKI + image;
     pic.alt = '';
     pic.addEventListener('error', () => pic.remove());
     const title = document.createElement('h3');

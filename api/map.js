@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, delBase {col,row}, setHome {team,col,row}, delHome {team},
-//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text},
+//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
 //          setHomes {homes}, addFog {col,row,team}, addFogMany {team,cells:[{col,row}],remove:[fogId]}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
@@ -23,7 +23,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [] };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {} };
 }
 
 // What this visitor is allowed to see
@@ -37,7 +37,7 @@ async function viewFor(map, req, isOrganiser) {
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
     lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras };
 }
 
 module.exports = async function handler(req, res) {
@@ -111,6 +111,14 @@ module.exports = async function handler(req, res) {
         const key = body.boss + ':' + item;
         map.hidden = map.hidden.filter((k) => k !== key);
         if (body.hidden) map.hidden.push(key);
+        break;
+      }
+      case 'setExtra': { // the white "Any unique drop" and custom-text boxes under a boss's drops (hidden until shown)
+        if (!BOSSES[body.boss] || !['any', 'custom'].includes(body.which)) return bad('Bad boss or box.');
+        map.extras = map.extras || {};
+        const e = map.extras[body.boss] = map.extras[body.boss] || {};
+        if (body.shown !== undefined) e[body.which] = Boolean(body.shown);
+        if (body.text !== undefined) e.text = String(body.text).replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
         break;
       }
       case 'setNote': { // instructions shown above a boss's drops to everyone who opens it
