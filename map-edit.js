@@ -837,6 +837,6 @@
   });
   bossLayer.style.visibility = homeLayer.style.visibility = 'hidden';
   load(); // start fetching the map straight away, alongside the login check
-  setInterval(() => { if (!document.hidden && !dragKind && !drawing && !movingHome) load(); }, 30000);
+  setInterval(() => { if (!document.hidden && !dragKind && !drawing && !movingHome) load(); }, 15000);
   void blankItem;
 })();
