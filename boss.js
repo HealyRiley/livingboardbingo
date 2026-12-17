@@ -1,4 +1,16 @@
 // Shows one boss's unique items. The boss comes from the address, e.g. boss.html?boss=zulrah
+// A custom tile an organiser added isn't in boss-data.js: it is read from the map first
+(() => {
+  const id = new URLSearchParams(location.search).get('boss') || '';
+  if (BOSSES[id] || !/^custom-[0-9a-f]{12}$/.test(id)) return;
+  try {
+    const request = new XMLHttpRequest();
+    request.open('GET', '/api/map', false);
+    request.send();
+    const c = (JSON.parse(request.responseText).customs || {})[id];
+    if (c) BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tileImage: 'ch_Casket.png', items: [] };
+  } catch (e) { /* shows the missing page */ }
+})();
 const boss = BOSSES[new URLSearchParams(location.search).get('boss')];
 
 if (!boss) {
@@ -208,7 +220,7 @@ if (boss) {
       const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
       extras = data.extras || {};
-      if (boss.challenge) { boss.name = (data.names || {})[bossId] || ''; document.getElementById('title').textContent = boss.name || 'Challenge tile'; document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo'; }
+      if (boss.challenge) { boss.name = (data.names || {})[bossId] || ((data.customs || {})[bossId] || {}).name || ''; document.getElementById('title').textContent = boss.name || 'Challenge tile'; document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo'; }
       showNote((data.notes || {})[bossId]);
       applyHidden();
     } catch (e) { /* try again next time */ }

@@ -106,7 +106,10 @@
 
   function render() {
     const organiser = Boolean(me.isOrganiser);
-    Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].challenge) BOSSES[id].name = (map.names || {})[id] || ''; }); // challenge tile names the admin typed in
+    Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].custom && !(map.customs || {})[id]) delete BOSSES[id]; });
+    Object.entries(map.customs || {}).forEach(([id, c]) => { BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tab: c.tab, tileImage: 'ch_Casket.png', items: [] }; });
+    if (typeof tabs !== 'undefined') tabs.forEach((t) => t.renderCustoms());
+    Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].challenge && !BOSSES[id].custom) BOSSES[id].name = (map.names || {})[id] || ''; }); // challenge tile names the admin typed in
     document.querySelectorAll('.boss-card-name[data-challenge]').forEach((el) => { el.textContent = BOSSES[el.dataset.challenge].name || '[Insert text here]'; });
     fogLayer.setAttribute('opacity', organiser ? '0.7' : '1'); // organisers can still see what is under it (one opacity for the whole layer, not one per tile)
     renderHomes(map.homes);
@@ -602,7 +605,43 @@
       section.append(heading, grid);
       tabBody.appendChild(section);
       tierSections.push(section);
-      Object.entries(BOSSES).filter(([, b]) => b.tier === tier).forEach(([id, b]) => {
+      Object.entries(BOSSES).filter(([, b]) => b.tier === tier).forEach(([id, b]) => makeCard(id, b, grid));
+    });
+    // custom tiles added with a right click on the panel's blank space
+    const customSection = document.createElement('section');
+    const customHeading = document.createElement('h3');
+    customHeading.textContent = 'Custom tiles';
+    const customGrid = document.createElement('div');
+    customGrid.className = 'boss-grid';
+    customSection.append(customHeading, customGrid);
+    tabBody.appendChild(customSection);
+    tierSections.push(customSection);
+    function renderCustoms() {
+      for (let i = bossCards.length - 1; i >= 0; i--) if (BOSSES[bossCards[i].id] && BOSSES[bossCards[i].id].custom || !BOSSES[bossCards[i].id]) bossCards.splice(i, 1);
+      customGrid.textContent = '';
+      Object.entries(BOSSES).filter(([, b]) => b.custom && b.tab === cfg.key).forEach(([id, b]) => makeCard(id, b, customGrid));
+      customSection.hidden = !customGrid.children.length;
+      markPlaced();
+    }
+    bossTab.addEventListener('contextmenu', (e) => { // right click the blank space for the menu
+      if (!me.isOrganiser || e.target.closest('.boss-card') || e.target.closest('input')) return;
+      e.preventDefault();
+      menu.textContent = '';
+      const add = document.createElement('button');
+      add.className = 'menu-row';
+      add.textContent = 'Add custom tile';
+      add.addEventListener('click', () => {
+        closeMenu();
+        const text = window.prompt('What is this custom tile called?', '');
+        if (text !== null) act({ action: 'addCustom', tab: cfg.key, name: text });
+      });
+      menu.appendChild(add);
+      menu.hidden = false;
+      menu.style.left = Math.max(0, Math.min(e.clientX, innerWidth - menu.offsetWidth)) + 'px';
+      menu.style.top = Math.max(0, Math.min(e.clientY, innerHeight - menu.offsetHeight)) + 'px';
+    });
+    // (one tile's card in the panel)
+    function makeCard(id, b, grid) {
         const card = document.createElement('div');
         card.className = 'boss-card';
         card.draggable = true;
@@ -614,7 +653,7 @@
         const name = document.createElement('div');
         name.className = 'boss-card-name';
         name.textContent = b.name || '[Insert text here]';
-        if (b.challenge) name.dataset.challenge = id;
+        if (b.challenge && !b.custom) name.dataset.challenge = id;
         card.append(hexPic, name);
         card.addEventListener('dragstart', (e) => {
           dragKind = 'boss:' + id;
@@ -636,7 +675,15 @@
         cancel.className = 'menu-row';
         cancel.textContent = 'Cancel';
         cancel.addEventListener('click', closeMenu);
-        menu.append(title, row, cancel);
+        menu.append(title, row);
+        if (b.custom) {
+          const del = document.createElement('button');
+          del.className = 'menu-row';
+          del.textContent = 'Delete custom tile';
+          del.addEventListener('click', () => { closeMenu(); act({ action: 'delCustom', boss: id }); });
+          menu.appendChild(del);
+        }
+        menu.appendChild(cancel);
         menu.hidden = false;
         menu.style.left = Math.max(0, Math.min(e.clientX, innerWidth - menu.offsetWidth)) + 'px';
         menu.style.top = Math.max(0, Math.min(e.clientY, innerHeight - menu.offsetHeight)) + 'px';
@@ -645,8 +692,7 @@
         card.addEventListener('click', () => setTool(tool === 'place:boss:' + id ? null : 'place:boss:' + id));
         grid.appendChild(card);
         bossCards.push({ id, card });
-      });
-    });
+    }
     search.addEventListener('input', () => {
       const q = search.value.trim().toLowerCase();
       tierSections.forEach((section) => {
@@ -668,15 +714,15 @@
     bossButton.addEventListener('click', () => openBossTab(bossTab.hidden));
     tabClose.addEventListener('click', () => openBossTab(false));
     document.body.append(bossButton, bossTab);
-    const made = { button: bossButton, tab: bossTab, open: openBossTab, markPlaced };
+    const made = { button: bossButton, tab: bossTab, open: openBossTab, markPlaced, renderCustoms };
     tabs.push(made);
     return made;
   }
-  const bossTabs = buildTab({ title: 'Boss tiles', icon: 'champions-cape.png', search: 'Search bosses', sections: BOSS_TIERS.map((t) => [t + ' tier', t]),
+  const bossTabs = buildTab({ key: 'boss', title: 'Boss tiles', icon: 'champions-cape.png', search: 'Search bosses', sections: BOSS_TIERS.map((t) => [t + ' tier', t]),
     hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
-  const skillTabs = buildTab({ title: 'Skilling tiles', icon: 'max-cape-pixel.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
+  const skillTabs = buildTab({ key: 'skill', title: 'Skilling tiles', icon: 'max-cape-pixel.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
     hint: 'Drag a skill onto a blank tile on the map, or click a skill and then click a blank tile. Everyone sees it. Right click a skill tile on the map to remove it.' });
-  const challengeTabs = buildTab({ title: 'Challenge tiles', icon: 'quest-cape.png', search: 'Search challenges', sections: [['Challenges', 'Challenge']],
+  const challengeTabs = buildTab({ key: 'challenge', title: 'Challenge tiles', icon: 'quest-cape.png', search: 'Search challenges', sections: [['Challenges', 'Challenge']],
     hint: 'Drag a challenge tile onto a blank tile on the map, or click one and then click a blank tile. Right click it on the map to name it (or remove it).' });
   const challengeButton = challengeTabs.button;
   window.renameChallenge = (id) => {

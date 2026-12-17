@@ -4,6 +4,7 @@
 const { redis } = require('./_redis');
 const { canReview } = require('./_session');
 
+const { PATTERN, customIds } = require('./_customs');
 const TILES = Object.keys(require('../boss-data.js').BOSSES);
 const TEAMS = ['1', '2', '3', '4'];
 const KEY = 'lbb:tiles'; // field "<tile>:<team>" -> time it was marked
@@ -25,7 +26,7 @@ module.exports = async function handler(req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const tile = String(body.tile || '');
     const team = String(body.team || '');
-    if (!TILES.includes(tile) || !TEAMS.includes(team)) return res.status(400).json({ error: 'Unknown tile or team.' });
+    if ((!TILES.includes(tile) && !(PATTERN.test(tile) && (await customIds()).includes(tile))) || !TEAMS.includes(team)) return res.status(400).json({ error: 'Unknown tile or team.' });
     if (body.done) await redis('HSET', KEY, tile + ':' + team, String(Date.now()));
     else await redis('HDEL', KEY, tile + ':' + team);
     return res.status(200).json({ ok: true });

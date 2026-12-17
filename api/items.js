@@ -8,13 +8,14 @@ const { redis } = require('./_redis');
 const { getSession, reviewScope, mayReview } = require('./_session');
 const { noteBoss } = require('./_subs');
 
+const { PATTERN, customIds } = require('./_customs');
 const BOSSES = Object.keys(require('../boss-data.js').BOSSES);
 const PLAY_TEAMS = ['1', '2', '3', '4'];
 
 module.exports = async function handler(req, res) {
   try {
     const boss = String((req.query && req.query.boss) || '');
-    if (!BOSSES.includes(boss)) return res.status(400).json({ error: 'Unknown boss.' });
+    if (!BOSSES.includes(boss) && !(PATTERN.test(boss) && (await customIds()).includes(boss))) return res.status(400).json({ error: 'Unknown boss.' });
     const key = 'lbb:items:' + boss; // field "<item>:<team>" -> { status, by, time }
 
     if (req.method === 'GET') {

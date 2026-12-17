@@ -13,8 +13,9 @@ const { canModerate } = require('./_admin');
 const { getSession, isAdminSession, modIds, mayReview, reviewScope } = require('./_session');
 const { BOSSES: BOSS_DATA } = require('../boss-data.js');
 const { readList, bossesWithData, noteBoss } = require('./_subs');
+const { PATTERN, customIds } = require('./_customs');
 
-const BOSSES = Object.keys(BOSS_DATA);
+const BASE_BOSSES = Object.keys(BOSS_DATA);
 const MAX_LISTED = 100; // how many pictures a boss page shows
 const MAX_ALL = 600; // how many the main page loads, since older approved ones sit in daily folders
 const MAX_BASE64 = 800000; // about 600 KB of picture, which the database accepts in one go
@@ -49,6 +50,7 @@ const publicFields = ({ id, time, status, by, team, avatar, boss, userId }, mods
 
 module.exports = async function handler(req, res) {
   try {
+    const BOSSES = BASE_BOSSES.concat(await customIds()); // plus any custom tiles
     // ?pending=1 (main page, for the "!" on boss tiles): how many pictures and item marks are waiting for approval on each boss.
     // Only the admin, Event Coordinators and moderators get an answer (a moderator only counts their own team's); everyone else gets nothing.
     if (req.method === 'GET' && req.query && req.query.pending) {
