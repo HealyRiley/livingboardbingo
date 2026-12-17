@@ -649,6 +649,7 @@
         card.dataset.name = b.name.toLowerCase();
         const hexPic = document.createElement('div');
         hexPic.className = 'boss-hex' + (b.skill ? ' skill' : '');
+        if (b.tileSize) hexPic.style.backgroundSize = Math.round(b.tileSize[0] * Math.min(1.6, 62 / b.tileSize[0], 52 / b.tileSize[1])) + 'px ' + Math.round(b.tileSize[1] * Math.min(1.6, 62 / b.tileSize[0], 52 / b.tileSize[1])) + 'px';
         hexPic.style.backgroundImage = 'url("' + WIKI + b.tileImage + '")';
         const name = document.createElement('div');
         name.className = 'boss-card-name';

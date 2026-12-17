@@ -164,9 +164,17 @@ function renderBossTiles(placed) {
     defs.appendChild(clip);
     link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
     const inside = make('g', { 'clip-path': 'url(#clip-' + id + ')' });
-    const picture = boss.skill // a skill cape is tall and thin, so it is shown whole instead of filling the hexagon
-      ? make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: boss.challenge && !boss.name ? y - hexHeight * 0.4 : y - hexHeight / 2 + 4, width: 2 * (SIZE - GAP), height: boss.challenge && !boss.name ? hexHeight * 0.8 : hexHeight * 0.66, preserveAspectRatio: 'xMidYMid meet', style: 'image-rendering:pixelated' })
-      : make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
+    let picture;
+    if (boss.tileSize) { // a small item picture: drawn at a modest whole-ish scale around the middle, so a thin item (a candle) isn't blown up
+      const [w, h] = boss.tileSize;
+      const k = Math.min(1.6, (2 * (SIZE - GAP) * 0.8) / w, (hexHeight * (boss.name ? 0.55 : 0.75)) / h);
+      const cy = boss.name ? y - hexHeight * 0.1 : y;
+      picture = make('image', { href: WIKI + boss.tileImage, x: x - (w * k) / 2, y: cy - (h * k) / 2, width: w * k, height: h * k, preserveAspectRatio: 'xMidYMid meet', style: 'image-rendering:pixelated' });
+    } else if (boss.skill) { // a skill cape is tall and thin, so it is shown whole instead of filling the hexagon
+      picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2 + 4, width: 2 * (SIZE - GAP), height: hexHeight * 0.66, preserveAspectRatio: 'xMidYMid meet', style: 'image-rendering:pixelated' });
+    } else {
+      picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
+    }
     picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
     inside.appendChild(picture);
     const label = boss.name ? layoutLabel(boss.name) : { lines: [], centres: [] }; // a challenge tile with no name has no label
