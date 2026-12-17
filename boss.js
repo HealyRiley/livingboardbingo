@@ -121,7 +121,7 @@ if (boss) {
       say('Uploading ' + (done + 1) + ' of ' + pictures.length + '...');
       try {
         const bitmap = await createImageBitmap(file);
-        const image = await shrink(bitmap, 1600, 780000, 0.85);
+        const image = await shrink(bitmap, 1280, 250000, 0.72);
         const thumb = await shrink(bitmap, 48, 15000, 0.6);
         const data = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, thumb }) });
         if (data.status === 'pending') waiting++;

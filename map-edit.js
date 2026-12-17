@@ -90,6 +90,11 @@
   ].forEach(([tag, attrs]) => fogFilter.appendChild(make(tag, attrs)));
   defs.appendChild(fogFilter);
   fogLayer.setAttribute('filter', 'url(#fog-grain)');
+  // While fog is being painted the board is redrawn on every mouse move, so the mist filter is swapped for a much cheaper soft edge until the mouse is let go
+  const fastFog = make('filter', { id: 'fog-fast', filterUnits: 'userSpaceOnUse', x: full.x - 60, y: full.y - 60, width: full.w + 120, height: full.h + 120, 'color-interpolation-filters': 'sRGB' });
+  fastFog.appendChild(make('feGaussianBlur', { stdDeviation: 2 }));
+  defs.appendChild(fastFog);
+  const fogQuality = (fast) => fogLayer.setAttribute('filter', fast ? 'url(#fog-fast)' : 'url(#fog-grain)');
   const tinted = (hex, amount = 0.13) => { // the fog grey with a little of a team colour mixed in
     const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
     if (!m) return FOG_GREY;
@@ -326,6 +331,7 @@
       e.preventDefault();
       if (!viewing()) return tell('Pick a team viewer first: fog is placed for one team at a time.');
       painting = { cells: new Map(), last: p, team: viewing() };
+      fogQuality(true);
       paintAt(p);
       return;
     }
@@ -361,6 +367,7 @@
     if (painting) {
       const { cells, team } = painting;
       painting = null;
+      fogQuality(false);
       justPainted = true;
       setTimeout(() => { justPainted = false; }, 0);
       const list = [...cells.values()];
