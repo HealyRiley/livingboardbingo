@@ -69,7 +69,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   .boss-tab-button.floating { position: absolute; margin: 0; z-index: 6; }
   .boss-tab-button.small { transform: scale(.7); transform-origin: top left; }
   .boss-tab-button span { display: flex; align-items: center; justify-content: center; position: absolute; inset: 5px; background: #3a2f1c; color: #ffff00; font: inherit; font-size: 24px; text-shadow: 2px 2px 0 #000; text-align: center; line-height: 1; padding: 0 22px 10px; flex-direction: column; gap: 4px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-  .boss-tab-button img { height: 76px; width: auto; image-rendering: auto; pointer-events: none; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.6)); }
+  .boss-tab-button img { height: 76px; width: auto; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.6)); }
   .boss-tab-button:hover span { background: #5b4a30; }
   body.boss-tab-open { padding-right: 372px; }
   body.boss-tab-open .top { right: 388px; }
@@ -156,7 +156,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 <script src="auth.js?v=6"></script>
 <script src="boss-data.js?v=8"></script>
 <script src="script.js?v=26"></script>
-<script src="map-edit.js?v=80"></script>
+<script src="map-edit.js?v=81"></script>
 <script src="roster.js?v=8"></script>
 <script src="feed.js?v=9"></script>
 <script src="main-feed.js?v=9"></script>

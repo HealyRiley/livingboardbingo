@@ -651,7 +651,7 @@
   }
   const bossTabs = buildTab({ title: 'Boss tiles', icon: 'champions-cape.png', search: 'Search bosses', sections: BOSS_TIERS.map((t) => [t + ' tier', t]),
     hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
-  const skillTabs = buildTab({ title: 'Skilling tiles', icon: 'max-cape.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
+  const skillTabs = buildTab({ title: 'Skilling tiles', icon: 'max-cape-pixel.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
     hint: 'Drag a skill onto a blank tile on the map, or click a skill and then click a blank tile. Everyone sees it. Right click a skill tile on the map to remove it.' });
   const bossButton = bossTabs.button;
   const skillButton = skillTabs.button;
