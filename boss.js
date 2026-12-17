@@ -11,18 +11,12 @@
     if (c) BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tileImage: 'ch_Casket.png', items: [] };
   } catch (e) { /* shows the missing page */ }
 })();
-const boss = BOSSES[new URLSearchParams(location.search).get('boss')];
-
-if (!boss) {
-  document.getElementById('missing').hidden = false;
-} else {
-  document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo';
-  document.getElementById('title').textContent = boss.name || 'Challenge tile';
-  const list = document.getElementById('items');
-  if (boss.skill) document.querySelector('.note').textContent = 'Add a screenshot of your progress in the Submissions box below.';
-  if (boss.items.length > 9) list.classList.add('many'); // bosses with lots of drops wrap into rows
-  boss.items.forEach(([name, image]) => {
-    const card = document.createElement('div');
+// One box on the page: a drop (index below the drop count), "Any unique drop" (the next index) or the custom-text box (the one after)
+function buildCard(boss, base) {
+  const card = document.createElement('div');
+  card._item = base;
+  if (base < boss.items.length) {
+    const [name, image] = boss.items[base];
     card.className = 'item';
     const pic = document.createElement('div');
     pic.className = 'pic';
@@ -35,31 +29,44 @@ if (!boss) {
     label.className = 'name';
     label.textContent = name;
     card.append(pic, label);
-    list.appendChild(card);
-  });
+    return card;
+  }
+  const which = base === boss.items.length ? 'any' : 'custom';
+  card.className = 'item extra ' + which;
+  card.hidden = true;
+  if (which === 'any') {
+    const label = document.createElement('div');
+    label.className = 'name';
+    label.textContent = 'Any unique drop';
+    card.appendChild(label);
+  } else {
+    const label = document.createElement('div');
+    label.className = 'name custom-text';
+    const input = document.createElement('input');
+    input.className = 'custom-input';
+    input.maxLength = 120;
+    input.placeholder = '[Insert text here]';
+    input.hidden = true;
+    input.addEventListener('click', (e) => e.stopPropagation());
+    card.append(label, input);
+  }
+  return card;
+}
+
+const boss = BOSSES[new URLSearchParams(location.search).get('boss')];
+
+if (!boss) {
+  document.getElementById('missing').hidden = false;
+} else {
+  document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo';
+  document.getElementById('title').textContent = boss.name || 'Challenge tile';
+  const list = document.getElementById('items');
+  if (boss.skill) document.querySelector('.note').textContent = 'Add a screenshot of your progress in the Submissions box below.';
+  if (boss.items.length > 9) list.classList.add('many'); // bosses with lots of drops wrap into rows
+  boss.items.forEach((_, i) => list.appendChild(buildCard(boss, i)));
   // Two extra white boxes, hidden until an organiser reveals them from the right-click menu
-  ['any', 'custom'].forEach((which) => {
-    const card = document.createElement('div');
-    card.className = 'item extra ' + which;
-    card.hidden = true;
-    if (which === 'any') {
-      const label = document.createElement('div');
-      label.className = 'name';
-      label.textContent = 'Any unique drop';
-      card.appendChild(label);
-    } else {
-      const label = document.createElement('div');
-      label.className = 'name custom-text';
-      const input = document.createElement('input');
-      input.className = 'custom-input';
-      input.maxLength = 120;
-      input.placeholder = '[Insert text here]';
-      input.hidden = true;
-      input.addEventListener('click', (e) => e.stopPropagation());
-      card.append(label, input);
-    }
-    list.appendChild(card);
-  });
+  list.appendChild(buildCard(boss, boss.items.length));
+  list.appendChild(buildCard(boss, boss.items.length + 1));
 }
 
 // ---- Submissions ----
@@ -157,23 +164,29 @@ if (boss) {
   let hidden = new Set();
   let extras = {};
   let points = {};
+  let dupes = {};
+  const dupeOf = (item) => item >= 100 ? (dupes[bossId] || []).find((d) => d.n === item) : null;
+  const baseOf = (item) => { const d = dupeOf(item); return d ? d.of : item; };
   function applyHidden() {
     const ex = extras[bossId] || {};
-    document.querySelectorAll('#items .item').forEach((card, item) => {
-      const extra = item - boss.items.length;
+    document.querySelectorAll('#items .item').forEach((card) => {
+      const item = card._item;
+      const dupe = dupeOf(item); // a copy of another box (its own number, 100 or more)
+      const extra = (dupe ? dupe.of : item) - boss.items.length;
       card.querySelectorAll('.points').forEach((el) => el.remove());
       const value = points[bossId + ':' + item];
       if (value && !card.querySelector('.points-input')) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = value; card.appendChild(badge); }
       if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
       // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
-      const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
+      const isHidden = dupe ? hidden.has(bossId + ':' + item) : extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
       if (extra === 1) {
         const label = card.querySelector('.custom-text');
         const input = card.querySelector('.custom-input');
-        label.textContent = ex.text || '';
+        const shownText = (dupe ? dupe.text : ex.text) || '';
+        label.textContent = shownText;
         label.hidden = Boolean(me.isOrganiser);
         input.hidden = !me.isOrganiser;
-        if (document.activeElement !== input) input.value = ex.text || '';
+        if (document.activeElement !== input) input.value = shownText;
       }
       card.hidden = isHidden && !me.isOrganiser;
       card.style.opacity = isHidden && me.isOrganiser ? (extra >= 0 ? '0.6' : '0.25') : '';
@@ -218,13 +231,15 @@ if (boss) {
     setTimeout(() => { instructionsStatus.textContent = ''; }, 4000);
   });
 
-  const entryOf = (item) => boss.items[item] || (item === boss.items.length ? ['Any unique drop', ''] : [(extras[bossId] || {}).text || 'Custom box', '']);
+  const entryOf = (item) => { const d = dupeOf(item); const base = d ? d.of : item; return boss.items[base] || (base === boss.items.length ? ['Any unique drop', ''] : [(d ? d.text : (extras[bossId] || {}).text) || 'Custom box', '']); };
   async function loadHidden() {
     try {
       const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
       extras = data.extras || {};
       points = data.points || {};
+      dupes = data.dupes || {};
+      renderDupes();
       if (boss.challenge) { boss.name = (data.names || {})[bossId] || ((data.customs || {})[bossId] || {}).name || ''; document.getElementById('title').textContent = boss.name || 'Challenge tile'; document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo'; }
       showNote((data.notes || {})[bossId]);
       applyHidden();
@@ -243,7 +258,11 @@ if (boss) {
       say(error.message, true);
     }
   }
-  document.querySelector('#items .custom-input').addEventListener('change', (e) => setExtra('custom', { text: e.target.value }));
+  document.getElementById('items').addEventListener('change', (e) => {
+    if (!e.target.classList.contains('custom-input')) return;
+    const item = e.target.closest('.item')._item;
+    if (item >= 100) setDupeAction('setDupeText', { n: item, text: e.target.value }); else setExtra('custom', { text: e.target.value });
+  });
   async function savePoints(item, raw) {
     try {
       const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPoints', boss: bossId, item, points: String(raw).trim() === '' ? 0 : Number(raw) }) });
@@ -259,7 +278,7 @@ if (boss) {
   // Typing the points straight into a little box at the top right of the card
   function setPoints(item, clear) {
     if (clear) return savePoints(item, 0);
-    const card = document.querySelectorAll('#items .item')[item];
+    const card = [...document.querySelectorAll('#items .item')].find((c) => c._item === item);
     if (!card || card.querySelector('.points-input')) return;
     card.querySelectorAll('.points').forEach((el) => el.remove());
     const input = document.createElement('input');
@@ -283,7 +302,7 @@ if (boss) {
   }
   async function setHidden(item, value) {
     const extra = item - boss.items.length;
-    if (extra >= 0) return setExtra(extra === 0 ? 'any' : 'custom', { shown: !value });
+    if (item < 100 && extra >= 0) return setExtra(extra === 0 ? 'any' : 'custom', { shown: !value });
     try {
       const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'hideItem', boss: bossId, item, hidden: value }) });
       const data = await response.json().catch(() => ({}));
@@ -299,7 +318,7 @@ if (boss) {
   // ---- Marking unique items for your team ----
   // A player clicks an item: it gets their team's colour, lightly blurred, "Awaiting moderator approval".
   // Clicking again takes it away, until an organiser approves it. Organisers click to approve or deny.
-  const itemCards = [...document.querySelectorAll('#items .item')];
+  const itemCards = []; // every box on the page (copies included), filled in by registerCard below
   const PLAY_TEAMS = ['1', '2', '3', '4'];
   let claims = [];
   let claimsKey = '';
@@ -327,7 +346,8 @@ if (boss) {
   }
 
   function drawClaims() {
-    itemCards.forEach((card, item) => {
+    itemCards.forEach((card) => {
+      const item = card._item;
       card.querySelectorAll('.claims, .claim-text').forEach((el) => el.remove());
       const mine = claims.filter((c) => c.item === item).sort((a, b) => a.team.localeCompare(b.team));
       card.classList.toggle('claimed', mine.length > 0);
@@ -365,13 +385,14 @@ if (boss) {
   // Moderators can only act on their own team's marks; the admin and Event Coordinators on all of them
   const mayAct = (team) => Boolean(me.canReview) && (!me.reviewTeam || me.reviewTeam === team);
 
-  itemCards.forEach((card, item) => {
+  function wireClick(card) {
+    const item = card._item;
     card.addEventListener('click', () => {
       if (me.canReview) return openItem(item);
       if (PLAY_TEAMS.includes(me.team)) return markItem(item);
       say(me.loggedIn ? 'Join Team 1, 2, 3 or 4 on the main page to mark items.' : 'Log in with Discord to mark items for your team.', true);
     });
-  });
+  }
 
   // Organisers: right click (or press and hold on a phone) an item for a menu, including "Remove <team> colour"
   const itemMenu = document.createElement('div');
@@ -415,8 +436,10 @@ if (boss) {
     PLAY_TEAMS.filter((t) => mayAct(t) && !mine.some((c) => c.team === t && c.status === 'approved')).forEach((t) => options.push(['Add Team ' + t + ' colour', () => addClaim(item, t), TEAM_COLOURS[t]]));
     if (me.isOrganiser) {
       const extra = item - boss.items.length;
-      const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
+      const isHidden = item >= 100 ? hidden.has(bossId + ':' + item) : extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
       options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + 'box', () => setHidden(item, !isHidden)]);
+      options.push(['Duplicate this box', () => setDupeAction('addDupe', { of: baseOf(item) })]);
+      if (item >= 100) options.push(['Delete this copy', () => setDupeAction('delDupe', { n: item })]);
     }
     if (me.isOrganiser) options.push([points[bossId + ':' + item] ? 'Edit point value' : 'Set point value', () => setPoints(item)]);
     if (me.isOrganiser && points[bossId + ':' + item]) options.push(['Remove points', () => setPoints(item, true)]);
@@ -437,7 +460,8 @@ if (boss) {
   document.addEventListener('scroll', closeItemMenu, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeItemMenu(); });
 
-  itemCards.forEach((card, item) => {
+  function wireMenu(card) {
+    const item = card._item;
     card.addEventListener('contextmenu', (e) => {
       if (!me.canReview) return; // everyone else gets their browser's normal menu
       e.preventDefault();
@@ -452,7 +476,37 @@ if (boss) {
     }, { passive: true });
     ['touchmove', 'touchend', 'touchcancel'].forEach((type) => card.addEventListener(type, () => clearTimeout(hold), { passive: true }));
     card.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true); // the press-and-hold shouldn't also open the pop-up
-  });
+  }
+  function registerCard(card) { itemCards.push(card); wireClick(card); wireMenu(card); }
+  document.querySelectorAll('#items .item').forEach(registerCard);
+
+  // Copies of a box (a second "Scurrius spine", say): each one is marked, pointed and hidden on its own
+  async function setDupeAction(action, fields) {
+    try {
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, boss: bossId, ...fields }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      dupes = data.dupes || {};
+      hidden = new Set(data.hidden || []);
+      points = data.points || {};
+      renderDupes();
+    } catch (error) {
+      say(error.message, true);
+    }
+  }
+  function renderDupes() {
+    document.querySelectorAll('#items .item.dupe').forEach((c) => { const i = itemCards.indexOf(c); if (i >= 0) itemCards.splice(i, 1); c.remove(); });
+    (dupes[bossId] || []).forEach((d) => {
+      const card = buildCard(boss, d.of);
+      card._item = d.n;
+      card.classList.add('dupe');
+      const sameKind = [...document.querySelectorAll('#items .item')].filter((c) => baseOf(c._item) === d.of);
+      sameKind[sameKind.length - 1].after(card); // right after the box it copies (and any earlier copies)
+      registerCard(card);
+    });
+    applyHidden();
+    drawClaims();
+  }
 
   // The organisers' pop-up for one item
   const itemReview = document.getElementById('itemReview');

@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, delBase {col,row}, setHome {team,col,row}, delHome {team},
-//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, setPoints {boss,item,points}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
+//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, addDupe {boss,of}, delDupe {boss,n}, setDupeText {boss,n,text}, setPoints {boss,item,points}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
 //          setHomes {homes}, addFog {col,row,team}, addFogMany {team,cells:[{col,row}],remove:[fogId]}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
@@ -24,7 +24,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {}, points: map.points || {} };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {}, points: map.points || {}, dupes: map.dupes || {}, dupeSeq: map.dupeSeq || 100 };
 }
 
 // What this visitor is allowed to see
@@ -38,7 +38,7 @@ async function viewFor(map, req, isOrganiser) {
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
     lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs, points: map.points };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs, points: map.points, dupes: map.dupes };
 }
 
 module.exports = async function handler(req, res) {
@@ -110,7 +110,7 @@ module.exports = async function handler(req, res) {
       case 'hideItem': { // hide or reveal one unique drop (hidden ones are invisible to players)
         const boss = BOSSES[body.boss];
         const item = Number(body.item);
-        if (!boss || !whole(item, 0, boss.items.length - 1)) return bad('Bad boss or item.');
+        if (!boss || !(whole(item, 0, boss.items.length - 1) || (map.dupes[body.boss] || []).some((d) => d.n === item))) return bad('Bad boss or item.');
         const key = body.boss + ':' + item;
         map.hidden = map.hidden.filter((k) => k !== key);
         if (body.hidden) map.hidden.push(key);
@@ -147,11 +147,35 @@ module.exports = async function handler(req, res) {
       }
       case 'setPoints': { // the point value of one drop / box (0 clears it); counts for a team once the drop is approved
         const item = Number(body.item);
-        if (!BOSSES[body.boss] || !whole(item, 0, 99)) return bad('Bad boss or item.');
+        if (!BOSSES[body.boss] || !whole(item, 0, 999)) return bad('Bad boss or item.');
         const value = Math.round(Number(body.points));
         if (!Number.isFinite(value) || Math.abs(value) > 100000) return bad('Points must be a whole number.');
         map.points = map.points || {};
         if (value) map.points[body.boss + ':' + item] = value; else delete map.points[body.boss + ':' + item];
+        break;
+      }
+      case 'addDupe': { // a copy of one box on a boss / skill / challenge page (a drop, "Any unique drop" or the custom box)
+        const b = BOSSES[body.boss];
+        const of = Number(body.of);
+        if (!b || !whole(of, 0, b.items.length + 1)) return bad('Bad boss or box.');
+        map.dupes[body.boss] = map.dupes[body.boss] || [];
+        if (map.dupes[body.boss].length >= 60) return bad('That is plenty of copies.');
+        map.dupes[body.boss].push({ n: map.dupeSeq++, of });
+        break;
+      }
+      case 'delDupe': {
+        const n = Number(body.n);
+        const list = map.dupes[body.boss] || [];
+        if (!list.some((d) => d.n === n)) return bad('No such copy.');
+        map.dupes[body.boss] = list.filter((d) => d.n !== n);
+        map.hidden = map.hidden.filter((k) => k !== body.boss + ':' + n);
+        if (map.points) delete map.points[body.boss + ':' + n];
+        break;
+      }
+      case 'setDupeText': {
+        const d = (map.dupes[body.boss] || []).find((x) => x.n === Number(body.n));
+        if (!d) return bad('No such copy.');
+        d.text = String(body.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
         break;
       }
       case 'setNote': { // instructions shown above a boss's drops to everyone who opens it

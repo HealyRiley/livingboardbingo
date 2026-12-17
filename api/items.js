@@ -47,7 +47,7 @@ module.exports = async function handler(req, res) {
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const item = Number(body.item);
-    if (!Number.isInteger(item) || item < 0 || item > 99) return res.status(400).json({ error: 'Unknown item.' });
+    if (!Number.isInteger(item) || item < 0 || item > 999) return res.status(400).json({ error: 'Unknown item.' });
 
     if (req.method === 'PATCH') {
       const scope = await reviewScope(req);
