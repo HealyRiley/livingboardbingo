@@ -94,7 +94,10 @@
   const fastFog = make('filter', { id: 'fog-fast', filterUnits: 'userSpaceOnUse', x: full.x - 60, y: full.y - 60, width: full.w + 120, height: full.h + 120, 'color-interpolation-filters': 'sRGB' });
   fastFog.appendChild(make('feGaussianBlur', { stdDeviation: 2 }));
   defs.appendChild(fastFog);
-  const fogQuality = (fast) => fogLayer.setAttribute('filter', fast ? 'url(#fog-fast)' : 'url(#fog-grain)');
+  const fogQuality = (fast) => { // fast: no filter at all and no tile borders, so a board full of fog redraws cheaply while you drag
+    if (fast) fogLayer.removeAttribute('filter'); else fogLayer.setAttribute('filter', 'url(#fog-grain)');
+    fogLines.style.display = fast ? 'none' : '';
+  };
   const tinted = (hex, amount = 0.13) => { // the fog grey with a little of a team colour mixed in
     const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
     if (!m) return FOG_GREY;
