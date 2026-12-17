@@ -374,7 +374,7 @@ window.addEventListener('blur', disarmWheel);
     });
     if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
     if (window.renameChallenge && BOSSES[id] && BOSSES[id].challenge) options.push(['Rename challenge tile', () => window.renameChallenge(id)]);
-    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].challenge ? 'Remove challenge tile' : BOSSES[id] && BOSSES[id].skill ? 'Remove skilling tile' : 'Remove boss tile', () => window.removeBossTile(id)]);
+    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].challenge ? 'Delete challenge tile' : BOSSES[id] && BOSSES[id].skill ? 'Delete skilling tile' : 'Delete boss tile', () => window.removeBossTile(id)]);
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
