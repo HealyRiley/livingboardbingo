@@ -163,7 +163,7 @@ if (boss) {
       const extra = item - boss.items.length;
       card.querySelectorAll('.points').forEach((el) => el.remove());
       const value = points[bossId + ':' + item];
-      if (value) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = 'Points: ' + value; card.appendChild(badge); }
+      if (value && !card.querySelector('.points-input')) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = 'Points: ' + value; card.appendChild(badge); }
       if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
       // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
       const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
@@ -244,19 +244,42 @@ if (boss) {
     }
   }
   document.querySelector('#items .custom-input').addEventListener('change', (e) => setExtra('custom', { text: e.target.value }));
-  async function setPoints(item, clear) {
-    const text = clear ? '0' : window.prompt('How many points is this worth?', points[bossId + ':' + item] || '');
-    if (text === null) return;
+  async function savePoints(item, raw) {
     try {
-      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPoints', boss: bossId, item, points: text.trim() === '' ? 0 : Number(text) }) });
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPoints', boss: bossId, item, points: String(raw).trim() === '' ? 0 : Number(raw) }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
       points = data.points || {};
-      applyHidden();
-      say(clear ? 'Points removed.' : 'Point value saved.');
+      say(Number(raw) ? 'Point value saved.' : 'Points removed.');
     } catch (error) {
       say(error.message, true);
     }
+    applyHidden();
+  }
+  // Typing the points straight into a little box at the top right of the card
+  function setPoints(item, clear) {
+    if (clear) return savePoints(item, 0);
+    const card = document.querySelectorAll('#items .item')[item];
+    if (!card || card.querySelector('.points-input')) return;
+    card.querySelectorAll('.points').forEach((el) => el.remove());
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'points-input';
+    input.placeholder = 'Points';
+    input.value = points[bossId + ':' + item] || '';
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      input.remove();
+      if (save) savePoints(item, input.value); else applyHidden();
+    };
+    ['click', 'contextmenu', 'mousedown'].forEach((type) => input.addEventListener(type, (e) => e.stopPropagation()));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+    input.addEventListener('blur', () => finish(true));
+    card.appendChild(input);
+    input.focus();
+    input.select();
   }
   async function setHidden(item, value) {
     const extra = item - boss.items.length;
