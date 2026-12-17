@@ -130,13 +130,11 @@
             row.addEventListener('dragend', () => { dragging = null; });
           }
           row.addEventListener('contextmenu', (e) => {
-            if (!me.canManageTeams) return; // only organisers get the menu
-            e.preventDefault();
+            e.preventDefault(); // everyone gets the menu (Wise Old Man); organisers get more in it
             showMenu(e.clientX, e.clientY, person);
           });
           let hold; // press and hold on a phone
           row.addEventListener('touchstart', (e) => {
-            if (!me.canManageTeams) return;
             const t = e.touches[0];
             hold = setTimeout(() => showMenu(t.clientX, t.clientY, person), 600);
           }, { passive: true });
@@ -167,8 +165,9 @@
     title.className = 'menu-title';
     title.textContent = person.name;
     menu.appendChild(title);
-    const options = [['Remove name', () => change('DELETE', '?user=' + encodeURIComponent(person.id))]];
-    COLUMNS.filter((c) => c.id !== person.team).forEach((c) => options.push(['Move to ' + c.name, () => change('PATCH', '', { user: person.id, team: c.id })]));
+    const options = [['Open Wise Old Man', () => window.open('https://wiseoldman.net/players/' + encodeURIComponent(person.name.trim()), '_blank', 'noopener')]];
+    if (me.canManageTeams) options.push(['Remove name', () => change('DELETE', '?user=' + encodeURIComponent(person.id))]);
+    if (me.canManageTeams) COLUMNS.filter((c) => c.id !== person.team).forEach((c) => options.push(['Move to ' + c.name, () => change('PATCH', '', { user: person.id, team: c.id })]));
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action]) => {
       const row = document.createElement('button');
