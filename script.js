@@ -164,7 +164,9 @@ function renderBossTiles(placed) {
     defs.appendChild(clip);
     link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
     const inside = make('g', { 'clip-path': 'url(#clip-' + id + ')' });
-    const picture = make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
+    const picture = boss.skill // a skill cape is tall and thin, so it is shown whole instead of filling the hexagon
+      ? make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2 + 4, width: 2 * (SIZE - GAP), height: hexHeight * 0.66, preserveAspectRatio: 'xMidYMid meet' })
+      : make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
     picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
     inside.appendChild(picture);
     const label = layoutLabel(boss.name);

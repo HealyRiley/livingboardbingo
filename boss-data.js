@@ -950,5 +950,10 @@ const BOSSES = {
   },
 };
 
+// Skilling tiles: one per skill, shown with its 99 cape. They have no drops, only the hidden custom-text box, instructions and submissions.
+['Attack','Defence','Strength','Hitpoints','Ranging','Prayer','Magic','Cooking','Woodcutting','Fletching','Fishing','Firemaking','Crafting','Smithing','Mining','Herblore','Agility','Thieving','Slayer','Farming','Runecraft','Hunter','Construction','Sailing'].forEach((skill) => {
+  BOSSES[skill.toLowerCase()] = { name: skill === 'Ranging' ? 'Ranged' : skill, tier: 'Skilling', skill: true, tileImage: skill + '_cape.png', items: [] };
+});
+
 // The server uses this file too, to know which bosses exist
 if (typeof module !== 'undefined') module.exports = { WIKI, BOSSES, BOSS_TIERS };

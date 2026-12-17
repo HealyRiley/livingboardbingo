@@ -48,6 +48,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   /* Items marked by teams: the team's colour on top, lightly blurred until approved */
   .item { position: relative; overflow: hidden; cursor: pointer; user-select: none; }
   .item.extra { display: flex; align-items: center; justify-content: center; min-height: 92px; }
+  .item.extra[hidden] { display: none; }
   .item.extra .name, .item.extra .custom-input { color: #fff; font-family: 'RuneScape Plain 12', sans-serif; font-size: 20px; text-align: center; }
   .item.extra.any .name { font-size: 36px; line-height: 1; }
   .item.extra .custom-input { width: 100%; background: transparent; border: 0; outline: 0; }
@@ -121,8 +122,8 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 </div>
 <div class="item-review" id="itemReview" hidden><div class="item-review-box"></div></div>
 <script src="auth.js?v=6"></script>
-<script src="boss-data.js?v=7"></script>
+<script src="boss-data.js?v=8"></script>
 <script src="feed.js?v=9"></script>
-<script src="boss.js?v=12"></script>
+<script src="boss.js?v=14"></script>
 </body>
 </html>

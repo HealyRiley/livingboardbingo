@@ -17,6 +17,7 @@
 
   const layer = (name) => { const g = make('g', { class: name }); svg.appendChild(g); return g; };
   const tileLayer = layer('extra-tiles');
+  svg.insertBefore(tileLayer, bossLayer); // blank tiles sit under the boss and skill tiles placed on them
   const lineLayer = layer('drawn-lines');
   const fogLayer = layer('fog-layer');
   const fogLines = layer('fog-lines'); // faint tile borders showing through the mist
@@ -561,85 +562,100 @@
   // ---------- the Boss tiles tab (organisers only) ----------
   // A big hexagon button to the right of the board opens a panel with every boss, grouped like the wiki's Bossing Ladder.
   // Drag a boss onto a blank tile (or click it, then click a blank tile). Right click a boss tile on the board to take it off.
+  // ---------- the Boss tiles and Skilling tiles tabs (organisers only) ----------
+  const tabs = [];
+  function buildTab(cfg) {
   const bossButton = document.createElement('button');
-  bossButton.type = 'button';
-  bossButton.className = 'boss-tab-button';
-  bossButton.hidden = true;
-  bossButton.innerHTML = '<span><img src="max-cape.png" alt=""><b style="font-weight:normal">Boss tiles</b></span>';
-  const bossTab = document.createElement('aside');
-  bossTab.className = 'boss-tab';
-  bossTab.hidden = true;
-  const tabHead = document.createElement('div');
-  tabHead.className = 'boss-tab-head';
-  const tabTitle = document.createElement('span');
-  tabTitle.textContent = 'Boss tiles';
-  const tabClose = document.createElement('button');
-  tabClose.type = 'button';
-  tabClose.textContent = 'Close';
-  tabHead.append(tabTitle, tabClose);
-  const tabHint = document.createElement('p');
-  tabHint.className = 'boss-tab-hint';
-  tabHint.textContent = 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.';
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.placeholder = 'Search bosses';
-  const tabBody = document.createElement('div');
-  bossTab.append(tabHead, tabHint, search, tabBody);
-  const bossCards = [];
-  const tierSections = [];
-  BOSS_TIERS.forEach((tier) => {
-    const section = document.createElement('section');
-    const heading = document.createElement('h3');
-    heading.textContent = tier + ' tier';
-    const grid = document.createElement('div');
-    grid.className = 'boss-grid';
-    section.append(heading, grid);
-    tabBody.appendChild(section);
-    tierSections.push(section);
-    Object.entries(BOSSES).filter(([, b]) => b.tier === tier).forEach(([id, b]) => {
-      const card = document.createElement('div');
-      card.className = 'boss-card';
-      card.draggable = true;
-      card.dataset.tool = 'place:boss:' + id;
-      card.dataset.name = b.name.toLowerCase();
-      const hexPic = document.createElement('div');
-      hexPic.className = 'boss-hex';
-      hexPic.style.backgroundImage = 'url("' + WIKI + b.tileImage + '")';
-      const name = document.createElement('div');
-      name.className = 'boss-card-name';
-      name.textContent = b.name;
-      card.append(hexPic, name);
-      card.addEventListener('dragstart', (e) => {
-        dragKind = 'boss:' + id;
-        e.dataTransfer.effectAllowed = 'copy';
-        e.dataTransfer.setData('text/plain', dragKind);
+    bossButton.type = 'button';
+    bossButton.className = 'boss-tab-button';
+    bossButton.hidden = true;
+    bossButton.innerHTML = '<span><img src="' + cfg.icon + '" alt=""><b style="font-weight:normal">' + cfg.title + '</b></span>';
+    const bossTab = document.createElement('aside');
+    bossTab.className = 'boss-tab';
+    bossTab.hidden = true;
+    const tabHead = document.createElement('div');
+    tabHead.className = 'boss-tab-head';
+    const tabTitle = document.createElement('span');
+    tabTitle.textContent = cfg.title;
+    const tabClose = document.createElement('button');
+    tabClose.type = 'button';
+    tabClose.textContent = 'Close';
+    tabHead.append(tabTitle, tabClose);
+    const tabHint = document.createElement('p');
+    tabHint.className = 'boss-tab-hint';
+    tabHint.textContent = cfg.hint;
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = cfg.search;
+    const tabBody = document.createElement('div');
+    bossTab.append(tabHead, tabHint, search, tabBody);
+    const bossCards = [];
+    const tierSections = [];
+    cfg.sections.forEach(([sectionTitle, tier]) => {
+      const section = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = sectionTitle;
+      const grid = document.createElement('div');
+      grid.className = 'boss-grid';
+      section.append(heading, grid);
+      tabBody.appendChild(section);
+      tierSections.push(section);
+      Object.entries(BOSSES).filter(([, b]) => b.tier === tier).forEach(([id, b]) => {
+        const card = document.createElement('div');
+        card.className = 'boss-card';
+        card.draggable = true;
+        card.dataset.tool = 'place:boss:' + id;
+        card.dataset.name = b.name.toLowerCase();
+        const hexPic = document.createElement('div');
+        hexPic.className = 'boss-hex' + (b.skill ? ' skill' : '');
+        hexPic.style.backgroundImage = 'url("' + WIKI + b.tileImage + '")';
+        const name = document.createElement('div');
+        name.className = 'boss-card-name';
+        name.textContent = b.name;
+        card.append(hexPic, name);
+        card.addEventListener('dragstart', (e) => {
+          dragKind = 'boss:' + id;
+          e.dataTransfer.effectAllowed = 'copy';
+          e.dataTransfer.setData('text/plain', dragKind);
+        });
+        card.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
+        card.addEventListener('click', () => setTool(tool === 'place:boss:' + id ? null : 'place:boss:' + id));
+        grid.appendChild(card);
+        bossCards.push({ id, card });
       });
-      card.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
-      card.addEventListener('click', () => setTool(tool === 'place:boss:' + id ? null : 'place:boss:' + id));
-      grid.appendChild(card);
-      bossCards.push({ id, card });
     });
-  });
-  search.addEventListener('input', () => {
-    const q = search.value.trim().toLowerCase();
-    tierSections.forEach((section) => {
-      let any = false;
-      section.querySelectorAll('.boss-card').forEach((c) => { const show = !q || c.dataset.name.includes(q); c.hidden = !show; any = any || show; });
-      section.hidden = !any;
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      tierSections.forEach((section) => {
+        let any = false;
+        section.querySelectorAll('.boss-card').forEach((c) => { const show = !q || c.dataset.name.includes(q); c.hidden = !show; any = any || show; });
+        section.hidden = !any;
+      });
     });
-  });
-  function markPlaced() { // bosses that are already on the map are drawn dimmer
-    bossCards.forEach(({ id, card }) => card.classList.toggle('placed', Boolean(bossPosition(id, map.bosses))));
+    function markPlaced() { // tiles that are already on the map are drawn dimmer
+      bossCards.forEach(({ id, card }) => card.classList.toggle('placed', Boolean(bossPosition(id, map.bosses))));
+    }
+    function openBossTab(open) {
+      if (open) tabs.forEach((t) => { if (t.tab !== bossTab) t.open(false); }); // only one panel at a time
+      bossTab.hidden = !open;
+      document.body.classList.toggle('boss-tab-open', tabs.some((t) => !t.tab.hidden));
+      if (!open && tool && tool.startsWith('place:boss:')) setTool(null);
+      layout();
+    }
+    bossButton.addEventListener('click', () => openBossTab(bossTab.hidden));
+    tabClose.addEventListener('click', () => openBossTab(false));
+    document.body.append(bossButton, bossTab);
+    const made = { button: bossButton, tab: bossTab, open: openBossTab, markPlaced };
+    tabs.push(made);
+    return made;
   }
-  function openBossTab(open) {
-    bossTab.hidden = !open;
-    document.body.classList.toggle('boss-tab-open', open);
-    if (!open && tool && tool.startsWith('place:boss:')) setTool(null);
-    layout();
-  }
-  bossButton.addEventListener('click', () => openBossTab(bossTab.hidden));
-  tabClose.addEventListener('click', () => openBossTab(false));
-  document.body.append(bossButton, bossTab);
+  const bossTabs = buildTab({ title: 'Boss tiles', icon: 'champions-cape.png', search: 'Search bosses', sections: BOSS_TIERS.map((t) => [t + ' tier', t]),
+    hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
+  const skillTabs = buildTab({ title: 'Skilling tiles', icon: 'max-cape.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
+    hint: 'Drag a skill onto a blank tile on the map, or click a skill and then click a blank tile. Everyone sees it. Right click a skill tile on the map to remove it.' });
+  const bossButton = bossTabs.button;
+  const skillButton = skillTabs.button;
+  const markPlaced = () => tabs.forEach((t) => t.markPlaced());
 
   // ---------- start ----------
   (document.querySelector('.board') || document.body).before(panel);
@@ -664,12 +680,17 @@
     const roomRight = rightGap >= 170 + 24 && !bossButton.hidden;
     bossButton.classList.toggle('floating', !bossButton.hidden); // always on the right of the map, never dropped to the bottom of the page
     bossButton.classList.toggle('small', !roomRight);
+    skillButton.classList.toggle('floating', !skillButton.hidden);
+    skillButton.classList.toggle('small', !roomRight);
+    const step = roomRight ? 147 + 12 : 147 * 0.7 + 8; // the Skilling tiles button sits underneath
     if (roomRight) {
-      bossButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
+      bossButton.style.left = skillButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
       bossButton.style.top = top + 'px';
-    } else { // not enough room beside the map: a smaller button tucked into the map's top right corner
-      bossButton.style.left = Math.round(rect.right - 170 * 0.7 - 10 + scrollX) + 'px';
+      skillButton.style.top = (top + step) + 'px';
+    } else { // not enough room beside the map: smaller buttons tucked into the map's top right corner
+      bossButton.style.left = skillButton.style.left = Math.round(rect.right - 170 * 0.7 - 10 + scrollX) + 'px';
       bossButton.style.top = Math.round(rect.top + scrollY + 10) + 'px';
+      skillButton.style.top = Math.round(rect.top + scrollY + 10 + step) + 'px';
     }
   }
   window.addEventListener('resize', layout);
@@ -678,7 +699,7 @@
   window.whoAmI.then((who) => {
     me = who;
     panel.hidden = !me.isOrganiser;
-    bossButton.hidden = !me.isOrganiser;
+    bossButton.hidden = skillButton.hidden = !me.isOrganiser;
     meArrived = true;
     reveal();
     setTimeout(layout, 600); // once the viewer buttons are in place

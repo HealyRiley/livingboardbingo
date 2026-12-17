@@ -7,6 +7,7 @@ if (!boss) {
   document.title = boss.name + ' submissions - Living Board Bingo';
   document.getElementById('title').textContent = boss.name;
   const list = document.getElementById('items');
+  if (boss.skill) document.querySelector('.note').textContent = 'Add a screenshot of your progress in the Submissions box below.';
   if (boss.items.length > 9) list.classList.add('many'); // bosses with lots of drops wrap into rows
   boss.items.forEach(([name, image]) => {
     const card = document.createElement('div');
@@ -146,7 +147,9 @@ if (boss) {
   function applyHidden() {
     const ex = extras[bossId] || {};
     document.querySelectorAll('#items .item').forEach((card, item) => {
-      const extra = item - boss.items.length; // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
+      const extra = item - boss.items.length;
+      if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
+      // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
       const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
       if (extra === 1) {
         const label = card.querySelector('.custom-text');
