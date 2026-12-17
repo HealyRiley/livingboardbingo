@@ -373,7 +373,7 @@ window.addEventListener('blur', disarmWheel);
       return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
     });
     if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
-    if (window.removeBossTile) options.push(['Remove boss tile', () => window.removeBossTile(id)]);
+    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].skill ? 'Remove skilling tile' : 'Remove boss tile', () => window.removeBossTile(id)]);
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
