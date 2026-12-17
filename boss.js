@@ -391,6 +391,17 @@ if (boss) {
     await loadClaims(true);
   }
 
+  async function addClaim(item, team) {
+    try {
+      await itemsApi('PATCH', { item, team, action: 'add' });
+      say('Added for Team ' + team + ' (approved).');
+    } catch (error) {
+      say(error.message, true);
+    }
+    claimsKey = '';
+    await loadClaims(true);
+  }
+
   function showItemMenu(x, y, item) {
     itemMenu.textContent = '';
     const title = document.createElement('div');
@@ -401,6 +412,7 @@ if (boss) {
     const options = mine.filter((c) => mayAct(c.team)).map((c) => ['Remove Team ' + c.team + ' colour', () => removeClaim(item, c.team), TEAM_COLOURS[c.team]]);
     const removable = mine.filter((c) => mayAct(c.team));
     if (removable.length > 1) options.push(['Remove all colours', async () => { for (const c of removable) await removeClaim(item, c.team); }]);
+    PLAY_TEAMS.filter((t) => mayAct(t) && !mine.some((c) => c.team === t && c.status === 'approved')).forEach((t) => options.push(['Add Team ' + t + ' colour', () => addClaim(item, t), TEAM_COLOURS[t]]));
     if (me.isOrganiser) {
       const extra = item - boss.items.length;
       const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);

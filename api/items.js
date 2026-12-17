@@ -56,6 +56,13 @@ module.exports = async function handler(req, res) {
       if (!PLAY_TEAMS.includes(team)) return res.status(400).json({ error: 'Unknown team.' });
       if (!mayReview(scope, team)) return res.status(403).json({ error: 'Moderators can only approve marks from their own team.' });
       const field = item + ':' + team;
+      if (body.action === 'add') { // an organiser colours a drop for a team directly: no approval step
+        const session = await getSession(req).catch(() => null);
+        const existing = await redis('HGET', key, field);
+        const base = existing ? JSON.parse(existing) : { by: session ? session.name : 'Organiser', time: Date.now() };
+        await redis('HSET', key, field, JSON.stringify({ ...base, status: 'approved', approvedAt: Date.now() }));
+        return res.status(200).json({ ok: true });
+      }
       const stored = await redis('HGET', key, field);
       if (!stored) return res.status(404).json({ error: 'That mark is no longer there.' });
       if (body.action === 'approve') {
