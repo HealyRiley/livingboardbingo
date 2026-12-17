@@ -429,8 +429,41 @@
   menu.hidden = true;
   document.body.appendChild(menu);
   const closeMenu = () => { menu.hidden = true; };
+  // Moderators: right click their own team's fog to clear it, or an unfogged tile to add fog, so tiles can be unlocked when no coordinator is online
+  function modMenu(e) {
+    const team = me.reviewTeam;
+    if (e.target.closest('.boss-tile, .team-home')) return; // those have their own menus
+    const fogEl = e.target.closest('[data-kind="fog"]');
+    let title; let option;
+    if (fogEl) {
+      title = 'Fog of war';
+      option = ['Clear fog', () => act({ action: 'delFog', id: fogEl.getAttribute('data-id') })];
+    } else {
+      const cell = snap(toSvg(e));
+      if (!cell || !hasTile(cell.col, cell.row) || map.fog.some((f) => f.team === team && f.col === cell.col && f.row === cell.row)) return;
+      title = 'Tile';
+      option = ['Add fog of war', () => act({ action: 'addFog', col: cell.col, row: cell.row, team }), colourOf(team)];
+    }
+    e.preventDefault();
+    menu.textContent = '';
+    const head = document.createElement('div');
+    head.className = 'menu-title';
+    head.textContent = title;
+    menu.appendChild(head);
+    [option, ['Cancel', () => {}]].forEach(([label, action, colour]) => {
+      const row = document.createElement('button');
+      row.className = 'menu-row';
+      row.textContent = label;
+      if (colour) row.style.borderLeft = '6px solid ' + colour;
+      row.addEventListener('click', () => { closeMenu(); action(); });
+      menu.appendChild(row);
+    });
+    menu.hidden = false;
+    menu.style.left = Math.max(0, Math.min(e.clientX, innerWidth - menu.offsetWidth)) + 'px';
+    menu.style.top = Math.max(0, Math.min(e.clientY, innerHeight - menu.offsetHeight)) + 'px';
+  }
   svg.addEventListener('contextmenu', (e) => {
-    if (!me.isOrganiser) return; // everyone else gets the browser's normal menu
+    if (!me.isOrganiser) { if (me.reviewTeam) modMenu(e); return; } // everyone else gets the browser's normal menu (moderators get the small fog menu)
     let el = e.target.closest && e.target.closest('[data-kind], .team-home');
     let spot = null; // a plain board hexagon (not one of the added ones)
     if (!el) {

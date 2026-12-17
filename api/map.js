@@ -52,9 +52,14 @@ module.exports = async function handler(req, res) {
       return res.status(200).json(await viewFor(map, req, organiser));
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET or POST.' });
-    if ((await reviewScope(req)) !== 'all') return res.status(403).json({ error: 'Only event coordinators and the admin can change the map.' });
-
+    const scope = await reviewScope(req);
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    // Moderators may only add or clear fog for their own team (so they can unlock tiles when no coordinator is online); the rest is for organisers
+    if (scope !== 'all' && !(TEAMS.includes(scope) && ['addFog', 'delFog'].includes(body.action))) return res.status(403).json({ error: 'Only event coordinators and the admin can change the map.' });
+    if (scope !== 'all') {
+      if (body.action === 'addFog') body.team = scope;
+      else if (!map.fog.some((f) => f.id === body.id && f.team === scope)) return res.status(403).json({ error: 'You can only clear your own team\'s fog.' });
+    }
     const team = String(body.team || '');
     const at = { col: Number(body.col), row: Number(body.row) };
     const placed = () => whole(at.col, -20, 60) && whole(at.row, -20, 60);
@@ -216,7 +221,7 @@ module.exports = async function handler(req, res) {
         return bad('Unknown action.');
     }
     await redis('SET', KEY, JSON.stringify(map));
-    return res.status(200).json(await viewFor(map, req, true));
+    return res.status(200).json(await viewFor(map, req, scope === 'all'));
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
