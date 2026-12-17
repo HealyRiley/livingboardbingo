@@ -416,7 +416,7 @@ if (boss) {
     if (me.isOrganiser) {
       const extra = item - boss.items.length;
       const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
-      options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + (extra >= 0 ? 'box' : 'drop'), () => setHidden(item, !isHidden)]);
+      options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + 'box', () => setHidden(item, !isHidden)]);
     }
     if (me.isOrganiser) options.push([points[bossId + ':' + item] ? 'Edit point value' : 'Set point value', () => setPoints(item)]);
     if (me.isOrganiser && points[bossId + ':' + item]) options.push(['Remove points', () => setPoints(item, true)]);
