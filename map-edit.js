@@ -621,7 +621,27 @@
           e.dataTransfer.effectAllowed = 'copy';
           e.dataTransfer.setData('text/plain', dragKind);
         });
-        card.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
+        if (b.challenge) card.addEventListener('contextmenu', (e) => { // right click a challenge tile in the panel to name it
+        if (!me.isOrganiser) return;
+        e.preventDefault();
+        menu.textContent = '';
+        const title = document.createElement('div');
+        title.className = 'menu-title';
+        title.textContent = b.name || '[Insert text here]';
+        const row = document.createElement('button');
+        row.className = 'menu-row';
+        row.textContent = 'Rename challenge tile';
+        row.addEventListener('click', () => { closeMenu(); window.renameChallenge(id); });
+        const cancel = document.createElement('button');
+        cancel.className = 'menu-row';
+        cancel.textContent = 'Cancel';
+        cancel.addEventListener('click', closeMenu);
+        menu.append(title, row, cancel);
+        menu.hidden = false;
+        menu.style.left = Math.max(0, Math.min(e.clientX, innerWidth - menu.offsetWidth)) + 'px';
+        menu.style.top = Math.max(0, Math.min(e.clientY, innerHeight - menu.offsetHeight)) + 'px';
+      });
+      card.addEventListener('dragend', () => { dragKind = null; showGhost(null); });
         card.addEventListener('click', () => setTool(tool === 'place:boss:' + id ? null : 'place:boss:' + id));
         grid.appendChild(card);
         bossCards.push({ id, card });
