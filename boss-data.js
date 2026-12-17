@@ -955,5 +955,10 @@ const BOSSES = {
   BOSSES[skill.toLowerCase()] = { name: skill === 'Ranging' ? 'Ranged' : skill, tier: 'Skilling', skill: true, tileImage: skill + '_cape.png', items: [] };
 });
 
+// Challenge tiles: 30 tiles with an everyday item on them. Their names start blank; the admin or an Event Coordinator types one in (stored on the map).
+['Rope','Knife','Charcoal','Tinderbox','Hammer','Bucket','Pot','Shears','Spade','Logs','Feather','Bronze_axe','Needle','Thread','Chisel','Cabbage','Egg','Bread','Beer','Cake','Bones','Coins_1000','Bronze_pickaxe','Candle','Bowl','Jug','Bronze_dagger','Onion','Tuna','Fishing_rod'].forEach((item, n) => {
+  BOSSES['challenge' + (n + 1)] = { name: '', tier: 'Challenge', skill: true, challenge: true, tileImage: 'ch_' + item + '.png', items: [] };
+});
+
 // The server uses this file too, to know which bosses exist
 if (typeof module !== 'undefined') module.exports = { WIKI, BOSSES, BOSS_TIERS };

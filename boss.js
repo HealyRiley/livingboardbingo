@@ -4,8 +4,8 @@ const boss = BOSSES[new URLSearchParams(location.search).get('boss')];
 if (!boss) {
   document.getElementById('missing').hidden = false;
 } else {
-  document.title = boss.name + ' submissions - Living Board Bingo';
-  document.getElementById('title').textContent = boss.name;
+  document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo';
+  document.getElementById('title').textContent = boss.name || 'Challenge tile';
   const list = document.getElementById('items');
   if (boss.skill) document.querySelector('.note').textContent = 'Add a screenshot of your progress in the Submissions box below.';
   if (boss.items.length > 9) list.classList.add('many'); // bosses with lots of drops wrap into rows
@@ -208,6 +208,7 @@ if (boss) {
       const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
       extras = data.extras || {};
+      if (boss.challenge) { boss.name = (data.names || {})[bossId] || ''; document.getElementById('title').textContent = boss.name || 'Challenge tile'; document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo'; }
       showNote((data.notes || {})[bossId]);
       applyHidden();
     } catch (e) { /* try again next time */ }

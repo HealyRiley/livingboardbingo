@@ -156,7 +156,7 @@ function renderBossTiles(placed) {
     const open = () => { if (window.mapToolActive && window.mapToolActive()) return; location.href = 'boss.html?boss=' + id; }; // with a map tool selected, a click places things instead
     link.addEventListener('click', open);
     link.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
-    link.appendChild(make('title', {}, boss.name));
+    link.appendChild(make('title', {}, boss.name || 'Challenge tile'));
     // The picture fills the whole hexagon (cut to its shape), with the name in white along the bottom
     const shape = corners(x, y, SIZE - GAP);
     const clip = make('clipPath', { id: 'clip-' + id });
@@ -165,12 +165,12 @@ function renderBossTiles(placed) {
     link.appendChild(make('polygon', { points: shape, fill: '#3b3b3b' }));
     const inside = make('g', { 'clip-path': 'url(#clip-' + id + ')' });
     const picture = boss.skill // a skill cape is tall and thin, so it is shown whole instead of filling the hexagon
-      ? make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2 + 4, width: 2 * (SIZE - GAP), height: hexHeight * 0.66, preserveAspectRatio: 'xMidYMid meet' })
+      ? make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: boss.challenge && !boss.name ? y - hexHeight * 0.4 : y - hexHeight / 2 + 4, width: 2 * (SIZE - GAP), height: boss.challenge && !boss.name ? hexHeight * 0.8 : hexHeight * 0.66, preserveAspectRatio: 'xMidYMid meet', style: 'image-rendering:pixelated' })
       : make('image', { href: WIKI + boss.tileImage, x: x - (SIZE - GAP), y: y - hexHeight / 2, width: 2 * (SIZE - GAP), height: hexHeight, preserveAspectRatio: 'xMidYMid slice' });
     picture.addEventListener('error', () => picture.remove()); // if the picture can't load, the name still shows
     inside.appendChild(picture);
-    const label = layoutLabel(boss.name);
-    inside.appendChild(make('rect', { x: x - SIZE, y: y + label.bandTop, width: SIZE * 2, height: label.bandHeight, fill: 'rgba(0, 0, 0, .6)' }));
+    const label = boss.name ? layoutLabel(boss.name) : { lines: [], centres: [] }; // a challenge tile with no name has no label
+    if (boss.name) inside.appendChild(make('rect', { x: x - SIZE, y: y + label.bandTop, width: SIZE * 2, height: label.bandHeight, fill: 'rgba(0, 0, 0, .6)' }));
     link.appendChild(inside);
     const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + id + ')' }); // filled in by shadeTiles()
     link.appendChild(shade);
@@ -373,7 +373,8 @@ window.addEventListener('blur', disarmWheel);
       return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
     });
     if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
-    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].skill ? 'Remove skilling tile' : 'Remove boss tile', () => window.removeBossTile(id)]);
+    if (window.renameChallenge && BOSSES[id] && BOSSES[id].challenge) options.push(['Rename challenge tile', () => window.renameChallenge(id)]);
+    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].challenge ? 'Remove challenge tile' : BOSSES[id] && BOSSES[id].skill ? 'Remove skilling tile' : 'Remove boss tile', () => window.removeBossTile(id)]);
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');

@@ -106,6 +106,8 @@
 
   function render() {
     const organiser = Boolean(me.isOrganiser);
+    Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].challenge) BOSSES[id].name = (map.names || {})[id] || ''; }); // challenge tile names the admin typed in
+    document.querySelectorAll('.boss-card-name[data-challenge]').forEach((el) => { el.textContent = BOSSES[el.dataset.challenge].name || '[Insert text here]'; });
     fogLayer.setAttribute('opacity', organiser ? '0.7' : '1'); // organisers can still see what is under it (one opacity for the whole layer, not one per tile)
     renderHomes(map.homes);
     renderBossTiles(map.bosses);
@@ -611,7 +613,8 @@
         hexPic.style.backgroundImage = 'url("' + WIKI + b.tileImage + '")';
         const name = document.createElement('div');
         name.className = 'boss-card-name';
-        name.textContent = b.name;
+        name.textContent = b.name || '[Insert text here]';
+        if (b.challenge) name.dataset.challenge = id;
         card.append(hexPic, name);
         card.addEventListener('dragstart', (e) => {
           dragKind = 'boss:' + id;
@@ -653,6 +656,13 @@
     hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
   const skillTabs = buildTab({ title: 'Skilling tiles', icon: 'max-cape-pixel.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
     hint: 'Drag a skill onto a blank tile on the map, or click a skill and then click a blank tile. Everyone sees it. Right click a skill tile on the map to remove it.' });
+  const challengeTabs = buildTab({ title: 'Challenge tiles', icon: 'quest-cape.png', search: 'Search challenges', sections: [['Challenges', 'Challenge']],
+    hint: 'Drag a challenge tile onto a blank tile on the map, or click one and then click a blank tile. Right click it on the map to name it (or remove it).' });
+  const challengeButton = challengeTabs.button;
+  window.renameChallenge = (id) => {
+    const text = window.prompt('What is this challenge tile called? (leave empty to clear)', BOSSES[id].name || '');
+    if (text !== null) act({ action: 'setName', boss: id, text });
+  };
   const bossButton = bossTabs.button;
   const skillButton = skillTabs.button;
   const markPlaced = () => tabs.forEach((t) => t.markPlaced());
@@ -682,15 +692,19 @@
     bossButton.classList.toggle('small', !roomRight);
     skillButton.classList.toggle('floating', !skillButton.hidden);
     skillButton.classList.toggle('small', !roomRight);
+    challengeButton.classList.toggle('floating', !challengeButton.hidden);
+    challengeButton.classList.toggle('small', !roomRight);
     const step = roomRight ? 147 + 12 : 147 * 0.7 + 8; // the Skilling tiles button sits underneath
     if (roomRight) {
-      bossButton.style.left = skillButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
+      bossButton.style.left = skillButton.style.left = challengeButton.style.left = Math.round(rect.right + (rightGap - 170) / 2 + scrollX) + 'px';
       bossButton.style.top = top + 'px';
       skillButton.style.top = (top + step) + 'px';
+      challengeButton.style.top = (top + step * 2) + 'px';
     } else { // not enough room beside the map: smaller buttons tucked into the map's top right corner
-      bossButton.style.left = skillButton.style.left = Math.round(rect.right - 170 * 0.7 - 10 + scrollX) + 'px';
+      bossButton.style.left = skillButton.style.left = challengeButton.style.left = Math.round(rect.right - 170 * 0.7 - 10 + scrollX) + 'px';
       bossButton.style.top = Math.round(rect.top + scrollY + 10) + 'px';
       skillButton.style.top = Math.round(rect.top + scrollY + 10 + step) + 'px';
+      challengeButton.style.top = Math.round(rect.top + scrollY + 10 + step * 2) + 'px';
     }
   }
   window.addEventListener('resize', layout);
@@ -699,7 +713,7 @@
   window.whoAmI.then((who) => {
     me = who;
     panel.hidden = !me.isOrganiser;
-    bossButton.hidden = skillButton.hidden = !me.isOrganiser;
+    bossButton.hidden = skillButton.hidden = challengeButton.hidden = !me.isOrganiser;
     meArrived = true;
     reveal();
     setTimeout(layout, 600); // once the viewer buttons are in place
