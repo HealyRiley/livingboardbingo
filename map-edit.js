@@ -429,6 +429,13 @@
   menu.hidden = true;
   document.body.appendChild(menu);
   const closeMenu = () => { menu.hidden = true; };
+  window.mapOrganiser = () => Boolean(me.isOrganiser);
+  window.modFogOption = (id) => {
+    if (me.isOrganiser || !me.reviewTeam) return null;
+    const at = bossPosition(id, map.bosses);
+    if (!at || map.fog.some((f) => f.team === me.reviewTeam && f.col === at.col && f.row === at.row)) return null;
+    return ['Add fog of war', () => act({ action: 'addFog', col: at.col, row: at.row, team: me.reviewTeam }), colourOf(me.reviewTeam)];
+  };
   // Moderators: right click their own team's fog to clear it, or an unfogged tile to add fog, so tiles can be unlocked when no coordinator is online
   function modMenu(e) {
     const team = me.reviewTeam;

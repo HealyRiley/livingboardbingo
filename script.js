@@ -381,8 +381,10 @@ window.addEventListener('blur', disarmWheel);
       return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
     });
     if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
-    if (window.renameChallenge && BOSSES[id] && BOSSES[id].challenge) options.push(['Rename challenge tile', () => window.renameChallenge(id)]);
-    if (window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].challenge ? 'Delete challenge tile' : BOSSES[id] && BOSSES[id].skill ? 'Delete skilling tile' : 'Delete boss tile', () => window.removeBossTile(id)]);
+    const modFog = window.modFogOption && window.modFogOption(id); // moderators can put their team's fog back over a tile
+    if (modFog) options.push(modFog);
+    if (window.mapOrganiser && window.mapOrganiser() && window.renameChallenge && BOSSES[id] && BOSSES[id].challenge) options.push(['Rename challenge tile', () => window.renameChallenge(id)]);
+    if (window.mapOrganiser && window.mapOrganiser() && window.removeBossTile) options.push([BOSSES[id] && BOSSES[id].challenge ? 'Delete challenge tile' : BOSSES[id] && BOSSES[id].skill ? 'Delete skilling tile' : 'Delete boss tile', () => window.removeBossTile(id)]);
     options.push(['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
