@@ -163,7 +163,7 @@ if (boss) {
       const extra = item - boss.items.length;
       card.querySelectorAll('.points').forEach((el) => el.remove());
       const value = points[bossId + ':' + item];
-      if (value) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = value; card.appendChild(badge); }
+      if (value) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = 'Points: ' + value; card.appendChild(badge); }
       if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
       // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
       const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
@@ -244,8 +244,8 @@ if (boss) {
     }
   }
   document.querySelector('#items .custom-input').addEventListener('change', (e) => setExtra('custom', { text: e.target.value }));
-  async function setPoints(item) {
-    const text = window.prompt('How many points is this worth? (0 clears it)', points[bossId + ':' + item] || '');
+  async function setPoints(item, clear) {
+    const text = clear ? '0' : window.prompt('How many points is this worth?', points[bossId + ':' + item] || '');
     if (text === null) return;
     try {
       const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPoints', boss: bossId, item, points: text.trim() === '' ? 0 : Number(text) }) });
@@ -253,7 +253,7 @@ if (boss) {
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
       points = data.points || {};
       applyHidden();
-      say('Point value saved.');
+      say(clear ? 'Points removed.' : 'Point value saved.');
     } catch (error) {
       say(error.message, true);
     }
@@ -383,7 +383,8 @@ if (boss) {
       const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
       options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + (extra >= 0 ? 'box' : 'drop'), () => setHidden(item, !isHidden)]);
     }
-    if (me.isOrganiser) options.push(['Set point value', () => setPoints(item)]);
+    if (me.isOrganiser) options.push([points[bossId + ':' + item] ? 'Change point value' : 'Set point value', () => setPoints(item)]);
+    if (me.isOrganiser && points[bossId + ':' + item]) options.push(['Remove points', () => setPoints(item, true)]);
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');
