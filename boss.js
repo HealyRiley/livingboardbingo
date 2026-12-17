@@ -40,7 +40,7 @@ if (!boss) {
       const input = document.createElement('input');
       input.className = 'custom-input';
       input.maxLength = 120;
-      input.placeholder = 'Type here';
+      input.placeholder = '[Insert text here]';
       input.hidden = true;
       input.addEventListener('click', (e) => e.stopPropagation());
       card.append(label, input);
