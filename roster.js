@@ -20,6 +20,7 @@
 
   // ---- The five columns ----
   const lists = {};
+  const totals = {};
   COLUMNS.forEach((c) => {
     const column = document.createElement('section');
     column.className = 'team-column' + (c.id === 'coord' ? ' coord' : '');
@@ -43,7 +44,15 @@
       if (!input.value.trim()) return;
       if (await change('POST', '', { team: c.id, name: input.value })) input.value = '';
     });
-    column.append(heading, list, add);
+    let total = null;
+    if (c.id !== 'coord') { // each team's points sit under its name, in the team's colour
+      total = document.createElement('div');
+      total.className = 'team-total';
+      total.style.color = c.colour;
+      total.textContent = 'Total: 0';
+      totals[c.id] = total;
+    }
+    column.append(heading, ...(total ? [total] : []), list, add);
     // Organisers can drag a name onto another team
     column.addEventListener('dragover', (e) => {
       if (!me.canManageTeams || !dragging) return;
@@ -249,5 +258,12 @@
     shown = '';
     load(true);
   });
-  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  async function loadTotals() { // points from every approved drop
+    try {
+      const data = await (await fetch('/api/items?totals=1')).json();
+      Object.entries(data.totals || {}).forEach(([team, n]) => { if (totals[team]) totals[team].textContent = 'Total: ' + n; });
+    } catch (e) { /* try again next time */ }
+  }
+  loadTotals();
+  setInterval(() => { if (!document.hidden) { load(); loadTotals(); } }, 30000);
 })();

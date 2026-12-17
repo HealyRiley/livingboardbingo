@@ -14,6 +14,21 @@ const PLAY_TEAMS = ['1', '2', '3', '4'];
 
 module.exports = async function handler(req, res) {
   try {
+    if (req.method === 'GET' && req.query && req.query.totals) { // each team's points: the point values of every approved item
+      const stored = await redis('GET', 'lbb:map');
+      const points = (stored ? JSON.parse(stored) : {}).points || {};
+      const totals = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      const withPoints = [...new Set(Object.keys(points).map((k) => k.slice(0, k.lastIndexOf(':'))))];
+      await Promise.all(withPoints.map(async (b) => {
+        const flat = (await redis('HGETALL', 'lbb:items:' + b)) || [];
+        for (let i = 0; i < flat.length; i += 2) {
+          const [item, team] = flat[i].split(':');
+          if (totals[team] !== undefined && JSON.parse(flat[i + 1]).status === 'approved') totals[team] += Number(points[b + ':' + item]) || 0;
+        }
+      }));
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
+      return res.status(200).json({ totals });
+    }
     const boss = String((req.query && req.query.boss) || '');
     if (!BOSSES.includes(boss) && !(PATTERN.test(boss) && (await customIds()).includes(boss))) return res.status(400).json({ error: 'Unknown boss.' });
     const key = 'lbb:items:' + boss; // field "<item>:<team>" -> { status, by, time }

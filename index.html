@@ -10,7 +10,7 @@ window.__early = {};
 window.takeEarly = function (url) { var e = window.__early[url]; delete window.__early[url]; return e || null; };
 ['/api/auth/me', '/api/map', '/api/tiles', '/api/folders', '/api/submissions?all=1'].forEach(function (u) { window.__early[u] = fetch(u, { cache: 'no-store' }).catch(function () { return null; }); });
 </script>
-<link rel="prefetch" href="boss.js?v=16">
+<link rel="prefetch" href="boss.js?v=17">
 <link rel="stylesheet" href="feed.css?v=9">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
@@ -64,6 +64,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   .map-hint { margin: 4px 0 0; font-size: 14px; color: #a8a8a8; }
   .map-note { margin: 0; font-size: 15px; color: #ff6b6b; }
   /* The Boss tiles button (a big hexagon) and the tab it opens, for organisers */
+  .team-total { font-size: 22px; margin: -2px 0 6px; text-align: center; text-shadow: 1px 1px 0 #000; }
   .boss-tab-button { position: static; display: block; margin: 8px auto; width: 170px; height: 147px; border: 0; padding: 0; cursor: pointer; background: #c9a24a; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
   .boss-tab-button[hidden] { display: none; }
   .boss-tab-button.floating { position: absolute; margin: 0; z-index: 6; }
@@ -157,7 +158,7 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 <script src="boss-data.js?v=10"></script>
 <script src="script.js?v=30"></script>
 <script src="map-edit.js?v=85"></script>
-<script src="roster.js?v=8"></script>
+<script src="roster.js?v=9"></script>
 <script src="feed.js?v=9"></script>
 <script src="main-feed.js?v=9"></script>
 </body>

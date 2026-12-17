@@ -156,10 +156,14 @@ if (boss) {
   // The admin and Event Coordinators can hide a unique drop: they still see it faintly, everyone else doesn't see it at all.
   let hidden = new Set();
   let extras = {};
+  let points = {};
   function applyHidden() {
     const ex = extras[bossId] || {};
     document.querySelectorAll('#items .item').forEach((card, item) => {
       const extra = item - boss.items.length;
+      card.querySelectorAll('.points').forEach((el) => el.remove());
+      const value = points[bossId + ':' + item];
+      if (value) { const badge = document.createElement('div'); badge.className = 'points'; badge.textContent = value; card.appendChild(badge); }
       if (boss.skill && extra === 0) { card.hidden = true; return; } // skills have no "Any unique drop" box
       // 0 = "Any unique drop", 1 = custom text, negative = a normal drop
       const isHidden = extra === 0 ? !ex.any : extra === 1 ? !ex.custom : hidden.has(bossId + ':' + item);
@@ -220,6 +224,7 @@ if (boss) {
       const data = await ((await (window.takeEarly && window.takeEarly('/api/map'))) || await fetch('/api/map?t=' + Date.now(), { cache: 'no-store' })).json();
       hidden = new Set(data.hidden || []);
       extras = data.extras || {};
+      points = data.points || {};
       if (boss.challenge) { boss.name = (data.names || {})[bossId] || ((data.customs || {})[bossId] || {}).name || ''; document.getElementById('title').textContent = boss.name || 'Challenge tile'; document.title = (boss.name || 'Challenge tile') + ' submissions - Living Board Bingo'; }
       showNote((data.notes || {})[bossId]);
       applyHidden();
@@ -231,6 +236,7 @@ if (boss) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
       extras = data.extras || {};
+      points = data.points || {};
       applyHidden();
       if (fields.shown !== undefined) say(fields.shown ? 'Shown: players can see this box now.' : 'Hidden: players can no longer see this box.');
     } catch (error) {
@@ -238,6 +244,20 @@ if (boss) {
     }
   }
   document.querySelector('#items .custom-input').addEventListener('change', (e) => setExtra('custom', { text: e.target.value }));
+  async function setPoints(item) {
+    const text = window.prompt('How many points is this worth? (0 clears it)', points[bossId + ':' + item] || '');
+    if (text === null) return;
+    try {
+      const response = await fetch('/api/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'setPoints', boss: bossId, item, points: text.trim() === '' ? 0 : Number(text) }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+      points = data.points || {};
+      applyHidden();
+      say('Point value saved.');
+    } catch (error) {
+      say(error.message, true);
+    }
+  }
   async function setHidden(item, value) {
     const extra = item - boss.items.length;
     if (extra >= 0) return setExtra(extra === 0 ? 'any' : 'custom', { shown: !value });
@@ -363,6 +383,7 @@ if (boss) {
       const isHidden = extra === 0 ? !(extras[bossId] || {}).any : extra === 1 ? !(extras[bossId] || {}).custom : hidden.has(bossId + ':' + item);
       options.push([(isHidden ? 'Reveal this ' : 'Hide this ') + (extra >= 0 ? 'box' : 'drop'), () => setHidden(item, !isHidden)]);
     }
+    if (me.isOrganiser) options.push(['Set point value', () => setPoints(item)]);
     options.push(['Open', () => openItem(item)], ['Cancel', () => {}]);
     options.forEach(([label, action, colour]) => {
       const row = document.createElement('button');

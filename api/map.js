@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, delBase {col,row}, setHome {team,col,row}, delHome {team},
-//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
+//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, setPoints {boss,item,points}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
 //          setHomes {homes}, addFog {col,row,team}, addFogMany {team,cells:[{col,row}],remove:[fogId]}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
@@ -24,7 +24,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {} };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {}, points: map.points || {} };
 }
 
 // What this visitor is allowed to see
@@ -38,7 +38,7 @@ async function viewFor(map, req, isOrganiser) {
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
     lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs, points: map.points };
 }
 
 module.exports = async function handler(req, res) {
@@ -143,6 +143,15 @@ module.exports = async function handler(req, res) {
         delete map.customs[body.boss];
         delete map.bosses[body.boss];
         if (map.names) delete map.names[body.boss];
+        break;
+      }
+      case 'setPoints': { // the point value of one drop / box (0 clears it); counts for a team once the drop is approved
+        const item = Number(body.item);
+        if (!BOSSES[body.boss] || !whole(item, 0, 99)) return bad('Bad boss or item.');
+        const value = Math.round(Number(body.points));
+        if (!Number.isFinite(value) || Math.abs(value) > 100000) return bad('Points must be a whole number.');
+        map.points = map.points || {};
+        if (value) map.points[body.boss + ':' + item] = value; else delete map.points[body.boss + ':' + item];
         break;
       }
       case 'setNote': { // instructions shown above a boss's drops to everyone who opens it
