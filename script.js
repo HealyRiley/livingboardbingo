@@ -439,6 +439,7 @@ window.addEventListener('blur', disarmWheel);
   function drawMarks() {
     Object.entries(bossTiles).forEach(([id, t]) => {
       if (!waiting[id]) return;
+      if (window.fogCovers && window.fogCovers(t.col, t.row)) return; // a moderator can't see what is waiting under fog
       const mark = make('text', { class: 'pending-mark', x: t.x, y: t.y }, '!');
       mark.appendChild(make('title', {}, waiting[id] + ' awaiting approval'));
       t.link.appendChild(mark);
