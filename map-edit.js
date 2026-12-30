@@ -121,7 +121,7 @@
     if (typeof tabs !== 'undefined') tabs.forEach((t) => t.renderCustoms());
     Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].challenge && !BOSSES[id].custom) BOSSES[id].name = (map.names || {})[id] || ''; }); // challenge tile names the admin typed in
     document.querySelectorAll('.boss-card-name[data-challenge]').forEach((el) => { el.textContent = BOSSES[el.dataset.challenge].name || '[Insert text here]'; });
-    fogLayer.setAttribute('opacity', '0.62'); // everyone can still see the tiles under the mist (one opacity for the whole layer, not one per tile); only what teams have claimed is hidden from players
+    fogLayer.setAttribute('opacity', '0.5'); // everyone can still see the tiles under the mist (one opacity for the whole layer, not one per tile); only what teams have claimed is hidden from players
     renderHomes(map.homes);
     renderBossTiles(map.bosses);
     homeLayer.querySelectorAll('.team-home').forEach((h) => { if (organiser) h.style.cursor = tool ? '' : 'grab'; });
