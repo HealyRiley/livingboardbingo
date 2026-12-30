@@ -128,14 +128,15 @@
 
     svg.querySelectorAll('[data-base]').forEach((p) => { p.style.display = removedTile(...p.getAttribute('data-base').split(',').map(Number)) ? 'none' : ''; }); // plain board tiles an organiser has deleted
     const colours = map.tileColours || {};
-    svg.querySelectorAll('[data-base]').forEach((h) => { h.style.fill = colours[h.getAttribute('data-base')] || ''; });
+    const shownColour = (col, row) => (window.fogCovers && window.fogCovers(col, row) ? '' : colours[col + ',' + row] || ''); // players can't see a tile's colour under fog
+    svg.querySelectorAll('[data-base]').forEach((h) => { const [c, r] = h.getAttribute('data-base').split(',').map(Number); h.style.fill = shownColour(c, r); });
     tileLayer.textContent = '';
     map.tiles.forEach((t) => {
       const { x, y, points } = hexAt(t.col, t.row);
       const g = make('g', { 'data-kind': 'tile', 'data-id': t.id });
       g.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
       const hexShape = make('polygon', { class: 'hex', points });
-      if (colours[t.col + ',' + t.row]) hexShape.style.fill = colours[t.col + ',' + t.row];
+      if (shownColour(t.col, t.row)) hexShape.style.fill = shownColour(t.col, t.row);
       g.appendChild(hexShape);
       tileLayer.appendChild(g);
     });
