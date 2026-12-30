@@ -182,7 +182,7 @@ function renderBossTiles(placed) {
     link.appendChild(inside);
     const shade = make('g', { class: 'tile-shade', 'clip-path': 'url(#clip-' + id + ')' }); // filled in by shadeTiles()
     link.appendChild(shade);
-    bossTiles[id] = { x, y, shade, link, name: boss.name };
+    bossTiles[id] = { x, y, shade, link, name: boss.name, col: spot.col, row: spot.row };
     link.appendChild(make('polygon', { class: 'hex-outline', points: shape }));
     label.lines.forEach((line, i) => link.appendChild(make('text', { class: 'tile-label', x, y: y + label.centres[i], style: 'font-size:' + label.size + 'px' }, line)));
     bossLayer.appendChild(link);
@@ -320,6 +320,7 @@ window.addEventListener('blur', disarmWheel);
   function shadeTiles() {
     Object.entries(bossTiles).forEach(([id, t]) => {
       t.shade.textContent = '';
+      if (window.fogCovers && window.fogCovers(t.col, t.row)) return; // players can't see what other teams have done under fog
       const teams = done.filter((d) => d.tile === id).map((d) => d.team).sort();
       const R = 2 * SIZE, n = teams.length;
       teams.forEach((team, i) => {
@@ -375,12 +376,13 @@ window.addEventListener('blur', disarmWheel);
     title.className = 'menu-title';
     title.textContent = bossTiles[id].name;
     menu.appendChild(title);
-    const options = TEAMS.map((team, i) => {
+    const isOrg = Boolean(window.mapOrganiser && window.mapOrganiser());
+    const options = !isOrg ? [] : TEAMS.map((team, i) => {
       const n = String(i + 1);
       const isDone = done.some((d) => d.tile === id && d.team === n);
       return [(isDone ? 'Unshade ' : 'Shade for ') + team.name, () => setDone(id, n, !isDone), COLOURS[n]];
     });
-    if (done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
+    if (isOrg && done.some((d) => d.tile === id)) options.push(['Clear all', () => Promise.all(done.filter((d) => d.tile === id).map((d) => setDone(id, d.team, false)))]);
     const modFog = window.modFogOption && window.modFogOption(id); // moderators can put their team's fog back over a tile
     if (modFog) options.push(modFog);
     if (window.mapOrganiser && window.mapOrganiser() && window.renameChallenge && BOSSES[id] && BOSSES[id].challenge) options.push(['Rename challenge tile', () => window.renameChallenge(id)]);
@@ -405,14 +407,15 @@ window.addEventListener('blur', disarmWheel);
   function attachHandlers() {
     Object.entries(bossTiles).forEach(([id, t]) => {
       t.link.addEventListener('contextmenu', (e) => {
-        if (!me.isOrganiser) return; // everyone else (moderators too) gets their browser's normal menu
+        if (!me.isOrganiser && !me.reviewTeam) return; // players get their browser's normal menu; moderators get just the fog option
+        if (!me.isOrganiser && !(window.modFogOption && window.modFogOption(id))) return;
         e.preventDefault();
         showMenu(e.clientX, e.clientY, id);
       });
       let hold; // press and hold on a phone
       let held = false;
       t.link.addEventListener('touchstart', (e) => {
-        if (!me.isOrganiser) return;
+        if (!me.isOrganiser && !me.reviewTeam) return;
         const touch = e.touches[0];
         hold = setTimeout(() => { held = true; showMenu(touch.clientX, touch.clientY, id); }, 600);
       }, { passive: true });

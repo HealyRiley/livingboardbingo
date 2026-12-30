@@ -10,7 +10,7 @@ window.__early = {};
 window.takeEarly = function (url) { var e = window.__early[url]; delete window.__early[url]; return e || null; };
 ['/api/auth/me', '/api/map', '/api/tiles', '/api/folders', '/api/submissions?all=1'].forEach(function (u) { window.__early[u] = fetch(u, { cache: 'no-store' }).catch(function () { return null; }); });
 </script>
-<link rel="prefetch" href="boss.js?v=31">
+<link rel="prefetch" href="boss.js?v=32">
 <link rel="stylesheet" href="feed.css?v=9">
 <style>
   /* Old School RuneScape "Plain 12", built from the CC0 data at github.com/RuneStar/fonts */
@@ -65,6 +65,9 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
   .map-note { margin: 0; font-size: 15px; color: #ff6b6b; }
   /* The Boss tiles button (a big hexagon) and the tab it opens, for organisers */
   .team-total { font-size: 22px; margin: -2px 0 6px; text-align: center; text-shadow: 1px 1px 0 #000; }
+  .menu-swatches { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; max-width: 170px; }
+  .menu-swatches .swatch { width: 24px; height: 24px; padding: 0; border: 2px solid #000; cursor: pointer; font: inherit; line-height: 1; color: #fff; background: #3a3a3a; }
+  .menu-swatches .swatch:hover { border-color: #ffff00; }
   .boss-tab-button { position: static; display: block; margin: 8px auto; width: 170px; height: 147px; border: 0; padding: 0; cursor: pointer; background: #c9a24a; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
   .boss-tab-button[hidden] { display: none; }
   .boss-tab-button.floating { position: absolute; margin: 0; z-index: 6; }
@@ -156,8 +159,8 @@ window.takeEarly = function (url) { var e = window.__early[url]; delete window._
 </section>
 <script src="auth.js?v=6"></script>
 <script src="boss-data.js?v=10"></script>
-<script src="script.js?v=31"></script>
-<script src="map-edit.js?v=92"></script>
+<script src="script.js?v=32"></script>
+<script src="map-edit.js?v=93"></script>
 <script src="roster.js?v=10"></script>
 <script src="feed.js?v=9"></script>
 <script src="main-feed.js?v=9"></script>

@@ -6,7 +6,7 @@
 // The side panel is only shown to organisers. Everything is saved on the server (api/map.js).
 (() => {
   const TEAM_IDS = ['1', '2', '3', '4'];
-  const colourOf = (team) => TEAMS[Number(team) - 1].roof[0];
+  const colourOf = (team) => (team === 'all' ? '#000' : TEAMS[Number(team) - 1].roof[0]); // 'all' = the black lines everyone sees
   const LINE_WIDTH = 11;
 
   let me = {};
@@ -115,27 +115,33 @@
   function render() {
     const organiser = Boolean(me.isOrganiser);
     Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].custom && !(map.customs || {})[id]) delete BOSSES[id]; });
-    Object.entries(map.customs || {}).forEach(([id, c]) => { BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tab: c.tab, tileImage: 'ch_Casket.png', items: [] }; });
+    const customs = map.customs || {};
+    Object.entries(customs).filter(([, c]) => !c.of).forEach(([id, c]) => { BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tab: c.tab, tileImage: 'ch_Casket.png', items: [] }; });
+    Object.entries(customs).filter(([, c]) => c.of).forEach(([id, c]) => { BOSSES[id] = { ...BOSSES[c.of], name: c.name, tier: 'Clone', custom: true, clone: true, of: c.of }; }); // a second copy of a tile on the board
     if (typeof tabs !== 'undefined') tabs.forEach((t) => t.renderCustoms());
     Object.keys(BOSSES).forEach((id) => { if (BOSSES[id].challenge && !BOSSES[id].custom) BOSSES[id].name = (map.names || {})[id] || ''; }); // challenge tile names the admin typed in
     document.querySelectorAll('.boss-card-name[data-challenge]').forEach((el) => { el.textContent = BOSSES[el.dataset.challenge].name || '[Insert text here]'; });
-    fogLayer.setAttribute('opacity', organiser ? '0.7' : '1'); // organisers can still see what is under it (one opacity for the whole layer, not one per tile)
+    fogLayer.setAttribute('opacity', '0.62'); // everyone can still see the tiles under the mist (one opacity for the whole layer, not one per tile); only what teams have claimed is hidden from players
     renderHomes(map.homes);
     renderBossTiles(map.bosses);
     homeLayer.querySelectorAll('.team-home').forEach((h) => { if (organiser) h.style.cursor = tool ? '' : 'grab'; });
 
     svg.querySelectorAll('[data-base]').forEach((p) => { p.style.display = removedTile(...p.getAttribute('data-base').split(',').map(Number)) ? 'none' : ''; }); // plain board tiles an organiser has deleted
+    const colours = map.tileColours || {};
+    svg.querySelectorAll('[data-base]').forEach((h) => { h.style.fill = colours[h.getAttribute('data-base')] || ''; });
     tileLayer.textContent = '';
     map.tiles.forEach((t) => {
       const { x, y, points } = hexAt(t.col, t.row);
       const g = make('g', { 'data-kind': 'tile', 'data-id': t.id });
       g.appendChild(make('polygon', { class: 'hex-shadow', points: corners(x, y + 3, SIZE - GAP) }));
-      g.appendChild(make('polygon', { class: 'hex', points }));
+      const hexShape = make('polygon', { class: 'hex', points });
+      if (colours[t.col + ',' + t.row]) hexShape.style.fill = colours[t.col + ',' + t.row];
+      g.appendChild(hexShape);
       tileLayer.appendChild(g);
     });
 
     lineLayer.textContent = '';
-    const shownLines = organiser && viewing() ? map.lines.filter((l) => l.team === viewing()) : map.lines; // in a team viewer, only that team's lines
+    const shownLines = organiser && viewing() ? map.lines.filter((l) => l.team === viewing() || l.team === 'all') : map.lines; // in a team viewer, only that team's lines (and the black public ones)
     shownLines.forEach((l) => {
       const g = make('g', { 'data-kind': 'line', 'data-id': l.id });
       g.appendChild(make('line', { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: colourOf(l.team), 'stroke-width': LINE_WIDTH, 'stroke-linecap': 'round', opacity: 0.95, 'pointer-events': 'none' }));
@@ -269,6 +275,7 @@
       const id = kind.slice(5);
       const here = bossPosition(id, map.bosses);
       if (here && here.col === cell.col && here.row === cell.row) return; // dropped back where it was
+      if (here) return act({ action: 'cloneBoss', of: id, col: cell.col, row: cell.row }); // already on the board: this makes another copy, with its own submissions
       return act({ action: 'placeBoss', boss: id, col: cell.col, row: cell.row });
     }
     if (kind === 'fog') return act({ action: 'addFog', team: viewing(), col: cell.col, row: cell.row });
@@ -338,10 +345,10 @@
       paintAt(p);
       return;
     }
-    if (tool === 'draw') {
+    if (tool === 'draw' || tool === 'drawall') {
       e.preventDefault();
-      if (!viewing()) return tell('Pick a team viewer first: lines are drawn in that team\'s colour.');
-      drawing = { from: p, team: viewing() };
+      if (tool === 'draw' && !viewing()) return tell('Pick a team viewer first: lines are drawn in that team\'s colour.');
+      drawing = { from: p, team: tool === 'drawall' ? 'all' : viewing() };
       previewLine.setAttribute('stroke', colourOf(drawing.team));
       previewLine.setAttribute('visibility', 'visible');
       previewLine.setAttribute('x1', p.x); previewLine.setAttribute('y1', p.y); previewLine.setAttribute('x2', p.x); previewLine.setAttribute('y2', p.y);
@@ -430,6 +437,12 @@
   document.body.appendChild(menu);
   const closeMenu = () => { menu.hidden = true; };
   window.mapOrganiser = () => Boolean(me.isOrganiser);
+  // Is this tile under fog for the person looking? (players can't see what teams have done on a fogged tile)
+  window.fogCovers = (col, row) => {
+    if (me.isOrganiser) return false;
+    if (!TEAM_IDS.includes(String(me.team))) return true; // nobody on a team yet: the whole board is under fog
+    return (map.fog || []).some((f) => f.col === col && f.row === row);
+  };
   window.modFogOption = (id) => {
     if (me.isOrganiser || !me.reviewTeam) return null;
     const at = bossPosition(id, map.bosses);
@@ -486,11 +499,13 @@
     }
     e.preventDefault();
     let title; let remove; const extra = [];
+    const PALETTE = ['#b8352b', '#d9822b', '#d6c23a', '#3f9a4a', '#2f9a9a', '#3a6fc4', '#7b4bb3', '#d070a8', '#e8e8e8', '#1a1a1a'];
+    const colourItem = (col, row) => ['__swatches', PALETTE.map((c) => [c, () => act({ action: 'setTileColour', col, row, colour: c })]).concat((map.tileColours || {})[col + ',' + row] ? [['', () => act({ action: 'setTileColour', col, row, colour: '' })]] : [])];
     const addFogItem = (col, row) => ['Add fog of war', () => (viewing() ? act({ action: 'addFog', col, row, team: viewing() }) : tell('Pick a team viewer first: fog is placed for one team at a time.')), viewing() ? colourOf(viewing()) : null];
     if (spot) {
       title = 'Tile';
       remove = () => act({ action: 'delBase', col: spot.col, row: spot.row });
-      extra.push(addFogItem(spot.col, spot.row));
+      extra.push(addFogItem(spot.col, spot.row), colourItem(spot.col, spot.row));
     } else if (el.classList.contains('team-home')) {
       const team = el.getAttribute('data-team');
       title = 'Team ' + team + ' tile';
@@ -503,7 +518,7 @@
       remove = () => act({ action: { tile: 'delTile', fog: 'delFog', line: 'delLine' }[kind], id });
       if (kind === 'tile') { // a blank tile can be fogged straight from its menu, without picking the fog tool
         const tile = map.tiles.find((t) => t.id === id);
-        if (tile) extra.push(addFogItem(tile.col, tile.row));
+        if (tile) extra.push(addFogItem(tile.col, tile.row), colourItem(tile.col, tile.row));
       }
     }
     menu.textContent = '';
@@ -512,6 +527,20 @@
     head.textContent = title;
     menu.appendChild(head);
     [...extra, ['Delete', remove], ['Cancel', () => {}]].forEach(([label, action, colour]) => {
+      if (label === '__swatches') { // a row of colour squares: colour this blank tile for everyone
+        const holder = document.createElement('div');
+        holder.className = 'menu-swatches';
+        action.forEach(([c, go]) => {
+          const b = document.createElement('button');
+          b.className = 'swatch' + (c ? '' : ' clear');
+          b.title = c ? 'Colour the tile' : 'Clear the colour';
+          if (c) b.style.background = c; else b.textContent = 'x';
+          b.addEventListener('click', () => { closeMenu(); go(); });
+          holder.appendChild(b);
+        });
+        menu.appendChild(holder);
+        return;
+      }
       const row = document.createElement('button');
       row.className = 'menu-row';
       row.textContent = label;
@@ -596,6 +625,7 @@
     '</g><polygon points="10,2 30,2 39,18 30,34 10,34 1,18" fill="none" stroke="#e8e8e8" stroke-width="2" stroke-linejoin="round"/></svg>'; // red, blue, green and purple quarters: the team tile can be any of the four colours
   draggable('Team tile', quartered(), 'newhome');
   const drawItem = toggle('Draw line', pencilIcon('#8f8f8f'), 'draw');
+  const publicItem = toggle('Black line', pencilIcon('#555'), 'drawall'); // a black line every team can see
   const eraserItem = toggle('Eraser', eraserIcon, 'erase');
   const hint = document.createElement('p');
   hint.className = 'map-hint';
@@ -669,7 +699,7 @@
     function renderCustoms() {
       for (let i = bossCards.length - 1; i >= 0; i--) if (BOSSES[bossCards[i].id] && BOSSES[bossCards[i].id].custom || !BOSSES[bossCards[i].id]) bossCards.splice(i, 1);
       customGrid.textContent = '';
-      Object.entries(BOSSES).filter(([, b]) => b.custom && b.tab === cfg.key).forEach(([id, b]) => makeCard(id, b, customGrid));
+      Object.entries(BOSSES).filter(([, b]) => b.custom && !b.clone && b.tab === cfg.key).forEach(([id, b]) => makeCard(id, b, customGrid));
       customSection.hidden = !customGrid.children.length;
       markPlaced();
     }
@@ -770,7 +800,7 @@
     return made;
   }
   const bossTabs = buildTab({ key: 'boss', title: 'Boss tiles', icon: 'champions-cape.png', search: 'Search bosses', sections: BOSS_TIERS.map((t) => [t + ' tier', t]),
-    hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile. Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
+    hint: 'Drag a boss onto a blank tile on the map, or click a boss and then click a blank tile (a boss that is already on the board gets another copy, with its own submissions). Everyone sees it. Put fog on top to hide it from a team. Right click a boss tile on the map to remove it.' });
   const skillTabs = buildTab({ key: 'skill', title: 'Skilling tiles', icon: 'max-cape-pixel.png', search: 'Search skills', sections: [['Skills', 'Skilling']],
     hint: 'Drag a skill onto a blank tile on the map, or click a skill and then click a blank tile. Everyone sees it. Right click a skill tile on the map to remove it.' });
   const challengeTabs = buildTab({ key: 'challenge', title: 'Challenge tiles', icon: 'quest-cape.png', search: 'Search challenges', sections: [['Challenges', 'Challenge']],

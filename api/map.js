@@ -3,7 +3,7 @@
 //   GET  /api/map                       -> { tiles, homes, bosses, hidden, fog, lines }
 //   POST /api/map { action, ... }       -> organisers only (admin and Event Coordinators); answers with the same as GET
 // Actions: addTile {col,row}, delTile {id}, delBase {col,row}, setHome {team,col,row}, delHome {team},
-//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, addDupe {boss,of}, delDupe {boss,n}, setDupeText {boss,n,text}, setPoints {boss,item,points}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
+//          placeBoss {boss,col,row}, removeBoss {boss}, hideItem {boss,item,hidden}, setNote {boss,text}, cloneBoss {of,col,row}, setTileColour {col,row,colour}, addDupe {boss,of}, delDupe {boss,n}, setDupeText {boss,n,text}, setPoints {boss,item,points}, addCustom {tab,name}, delCustom {boss}, setName {boss,text}, setExtra {boss,which:'any'|'custom',shown,text},
 //          setHomes {homes}, addFog {col,row,team}, addFogMany {team,cells:[{col,row}],remove:[fogId]}, delFog {id}, addLine {x1,y1,x2,y2,team}, delLine {id}
 // Fog is only sent to the team it hides from, and lines only to the team that drew them (organisers get everything). Visitors who aren't on a team get every
 // team's fog, so logging out never reveals anything.
@@ -24,7 +24,7 @@ const newId = () => crypto.randomBytes(6).toString('hex');
 async function load() {
   const stored = await redis('GET', KEY);
   const map = stored ? JSON.parse(stored) : {};
-  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {}, points: map.points || {}, dupes: map.dupes || {}, dupeSeq: map.dupeSeq || 100 };
+  return { tiles: map.tiles || [], homes: map.homes || {}, bosses: map.bosses || {}, hidden: map.hidden || [], notes: map.notes || {}, fog: map.fog || [], lines: map.lines || [], removed: map.removed || [], extras: map.extras || {}, names: map.names || {}, customs: map.customs || {}, points: map.points || {}, dupes: map.dupes || {}, dupeSeq: map.dupeSeq || 100, tileColours: map.tileColours || {} };
 }
 
 // What this visitor is allowed to see
@@ -36,9 +36,9 @@ async function viewFor(map, req, isOrganiser) {
     const entry = session ? await redis('HGET', 'lbb:roster', session.userId) : null;
     const team = entry ? JSON.parse(entry).team : null;
     if (TEAMS.includes(team)) fog = fog.filter((f) => f.team === team); // coordinators are organisers, so they never get here
-    lines = TEAMS.includes(team) ? lines.filter((l) => l.team === team) : []; // a team only sees its own lines
+    lines = lines.filter((l) => l.team === 'all' || l.team === team); // a team sees its own lines, plus the black public ones everyone sees
   }
-  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs, points: map.points, dupes: map.dupes };
+  return { tiles: map.tiles, homes: map.homes, bosses: map.bosses, hidden: map.hidden, notes: map.notes, fog, lines, removed: map.removed, extras: map.extras, names: map.names, customs: map.customs, points: map.points, dupes: map.dupes, tileColours: map.tileColours };
 }
 
 module.exports = async function handler(req, res) {
@@ -46,7 +46,8 @@ module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     const map = await load();
     BOSSES = { ...BASE };
-    Object.keys(map.customs).forEach((id) => { BOSSES[id] = { name: map.customs[id].name, items: [], skill: true, challenge: true, custom: true }; });
+    Object.keys(map.customs).filter((id) => !map.customs[id].of).forEach((id) => { BOSSES[id] = { name: map.customs[id].name, items: [], skill: true, challenge: true, custom: true }; });
+    Object.keys(map.customs).filter((id) => map.customs[id].of).forEach((id) => { BOSSES[id] = { ...BOSSES[map.customs[id].of], name: map.customs[id].name, custom: true, clone: true, of: map.customs[id].of }; }); // a second copy of a tile on the board
     if (req.method === 'GET') {
       const organiser = (await reviewScope(req)) === 'all';
       return res.status(200).json(await viewFor(map, req, organiser));
@@ -76,11 +77,12 @@ module.exports = async function handler(req, res) {
         if (!placed()) return bad('Bad position.');
         if (!map.removed.some((t) => t.col === at.col && t.row === at.row)) map.removed.push(at);
         map.fog = map.fog.filter((f) => f.col !== at.col || f.row !== at.row);
+        delete map.tileColours[at.col + ',' + at.row];
         break;
       case 'delTile': {
         const gone = map.tiles.find((t) => t.id === body.id);
         map.tiles = map.tiles.filter((t) => t.id !== body.id);
-        if (gone) map.fog = map.fog.filter((f) => f.col !== gone.col || f.row !== gone.row); // fog on that spot goes with it
+        if (gone) { map.fog = map.fog.filter((f) => f.col !== gone.col || f.row !== gone.row); delete map.tileColours[gone.col + ',' + gone.row]; } // fog and colour on that spot go with it
         break;
       }
       case 'setHome':
@@ -108,10 +110,29 @@ module.exports = async function handler(req, res) {
         map.bosses[body.boss] = at;
         break;
       }
+      case 'cloneBoss': { // another copy of a tile that is already on the board, with its own submissions
+        const src = BOSSES[body.of];
+        if (!src || !placed()) return bad('Bad tile or position.');
+        if (Object.keys(map.customs).length >= 400) return bad('That is plenty of tiles.');
+        const id = 'custom-' + crypto.randomBytes(6).toString('hex');
+        const root = src.clone ? src.of : body.of;
+        map.customs[id] = { tab: (map.customs[root] || {}).tab || 'boss', name: src.name || (map.names || {})[root] || '', of: root };
+        map.bosses[id] = at;
+        break;
+      }
       case 'removeBoss':
         if (!BOSSES[body.boss]) return bad('Bad boss.');
+        if (map.customs[body.boss] && map.customs[body.boss].of) { delete map.customs[body.boss]; delete map.bosses[body.boss]; break; } // a copy is deleted for good
         map.bosses[body.boss] = null;
         break;
+      case 'setTileColour': { // colour a blank tile for everyone ('' clears it)
+        if (!placed()) return bad('Bad position.');
+        const key = at.col + ',' + at.row;
+        const colour = String(body.colour || '');
+        if (colour && !/^#[0-9a-fA-F]{6}$/.test(colour)) return bad('Bad colour.');
+        if (colour) map.tileColours[key] = colour; else delete map.tileColours[key];
+        break;
+      }
       case 'hideItem': { // hide or reveal one unique drop (hidden ones are invisible to players)
         const boss = BOSSES[body.boss];
         const item = Number(body.item);
@@ -145,6 +166,7 @@ module.exports = async function handler(req, res) {
       }
       case 'delCustom': {
         if (!map.customs[body.boss]) return bad('Bad custom tile.');
+        Object.keys(map.customs).filter((id) => map.customs[id].of === body.boss).forEach((id) => { delete map.customs[id]; delete map.bosses[id]; }); // copies of it on the board go too
         delete map.customs[body.boss];
         delete map.bosses[body.boss];
         if (map.names) delete map.names[body.boss];
@@ -210,7 +232,7 @@ module.exports = async function handler(req, res) {
         break;
       case 'addLine': {
         const [x1, y1, x2, y2] = [body.x1, body.y1, body.x2, body.y2].map(Number);
-        if (![x1, y1, x2, y2].every(number) || !TEAMS.includes(team)) return bad('Bad line.');
+        if (![x1, y1, x2, y2].every(number) || !(TEAMS.includes(team) || team === 'all')) return bad('Bad line.'); // team 'all' = a black line everyone sees
         map.lines.push({ id: newId(), team, x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2) });
         break;
       }

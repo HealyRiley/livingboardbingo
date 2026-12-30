@@ -7,8 +7,15 @@
     const request = new XMLHttpRequest();
     request.open('GET', '/api/map', false);
     request.send();
-    const c = (JSON.parse(request.responseText).customs || {})[id];
-    if (c) BOSSES[id] = { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tileImage: 'ch_Casket.png', items: [] };
+    const customs = JSON.parse(request.responseText).customs || {};
+    const make = (cid) => { // a custom tile, or a copy of a tile that is on the board twice
+      const c = customs[cid];
+      if (!c) return null;
+      if (c.of) { const base = BOSSES[c.of] || make(c.of); return base ? { ...base, name: c.name, custom: true, clone: true, of: c.of } : null; }
+      return { name: c.name, tier: 'Custom', skill: true, challenge: true, custom: true, tileImage: 'ch_Casket.png', items: [] };
+    };
+    const entry = make(id);
+    if (entry) BOSSES[id] = entry;
   } catch (e) { /* shows the missing page */ }
 })();
 // One box on the page: a drop (index below the drop count), "Any unique drop" (the next index) or the custom-text box (the one after)
